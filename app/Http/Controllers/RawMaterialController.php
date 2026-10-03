@@ -16,9 +16,11 @@ class RawMaterialController extends Controller
 
         $rawMaterials = RawMaterial::query()
             ->when($search, function ($query) use ($search) {
-                $query->where('code', 'like', '%' . $search . '%')
-                    ->orWhere('name', 'like', '%' . $search . '%')
-                    ->orWhere('unit', 'like', '%' . $search . '%');
+                $query->where(function ($q) use ($search) {
+                    $q->where('code', 'like', '%' . $search . '%')
+                        ->orWhere('name', 'like', '%' . $search . '%')
+                        ->orWhere('unit', 'like', '%' . $search . '%');
+                });
             })
             ->latest()
             ->paginate(10)
@@ -34,17 +36,20 @@ class RawMaterialController extends Controller
 
         $totalStock = RawMaterial::sum('stock');
 
-        return view('raw-materials.index', compact(
-            'rawMaterials',
-            'totalMaterials',
-            'lowStock',
-            'totalStock',
-            'search'
-        ));
+        return view(
+            'raw-materials.index',
+            compact(
+                'rawMaterials',
+                'totalMaterials',
+                'lowStock',
+                'totalStock',
+                'search'
+            )
+        );
     }
 
     /**
-     * Menampilkan form tambah bahan baku.
+     * Form tambah bahan baku.
      */
     public function create()
     {
@@ -52,16 +57,41 @@ class RawMaterialController extends Controller
     }
 
     /**
-     * Menyimpan bahan baku baru.
+     * Menyimpan bahan baku.
      */
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'code' => 'required|string|max:50|unique:raw_materials,code',
-            'name' => 'required|string|max:150',
-            'unit' => 'required|string|max:30',
-            'stock' => 'required|numeric|min:0',
-            'minimum_stock' => 'required|numeric|min:0',
+            'code' => [
+                'required',
+                'string',
+                'max:50',
+                'unique:raw_materials,code',
+            ],
+
+            'name' => [
+                'required',
+                'string',
+                'max:150',
+            ],
+
+            'unit' => [
+                'required',
+                'string',
+                'max:30',
+            ],
+
+            'stock' => [
+                'required',
+                'numeric',
+                'min:0',
+            ],
+
+            'minimum_stock' => [
+                'required',
+                'numeric',
+                'min:0',
+            ],
         ], [
             'code.required' => 'Kode bahan baku wajib diisi.',
             'code.unique' => 'Kode bahan baku sudah digunakan.',
@@ -79,41 +109,73 @@ class RawMaterialController extends Controller
     }
 
     /**
-     * Menampilkan detail bahan baku.
+     * Detail bahan baku.
      */
-   public function show(RawMaterial $rawMaterial)
-{
-    $rawMaterial->load([
-        'stockTransactions' => function ($query) {
-            $query->latest('transaction_date')
-                ->latest('id');
-        }
-    ]);
-
-    return view(
-        'raw-materials.show',
-        compact('rawMaterial')
-    );
-}
-    /**
-     * Menampilkan form edit.
-     */
-    public function edit(RawMaterial $rawMaterial)
+    public function show(RawMaterial $rawMaterial)
     {
-        return view('raw-materials.edit', compact('rawMaterial'));
+        $rawMaterial->load([
+            'stockTransactions' => function ($query) {
+                $query
+                    ->latest('transaction_date')
+                    ->latest('id');
+            },
+        ]);
+
+        return view(
+            'raw-materials.show',
+            compact('rawMaterial')
+        );
     }
 
     /**
-     * Memperbarui bahan baku.
+     * Form edit.
      */
-    public function update(Request $request, RawMaterial $rawMaterial)
+    public function edit(RawMaterial $rawMaterial)
     {
+        return view(
+            'raw-materials.edit',
+            compact('rawMaterial')
+        );
+    }
+
+    /**
+     * Update bahan baku.
+     */
+    public function update(
+        Request $request,
+        RawMaterial $rawMaterial
+    ) {
         $validated = $request->validate([
-            'code' => 'required|string|max:50|unique:raw_materials,code,' . $rawMaterial->id,
-            'name' => 'required|string|max:150',
-            'unit' => 'required|string|max:30',
-            'stock' => 'required|numeric|min:0',
-            'minimum_stock' => 'required|numeric|min:0',
+            'code' => [
+                'required',
+                'string',
+                'max:50',
+                'unique:raw_materials,code,' . $rawMaterial->id,
+            ],
+
+            'name' => [
+                'required',
+                'string',
+                'max:150',
+            ],
+
+            'unit' => [
+                'required',
+                'string',
+                'max:30',
+            ],
+
+            'stock' => [
+                'required',
+                'numeric',
+                'min:0',
+            ],
+
+            'minimum_stock' => [
+                'required',
+                'numeric',
+                'min:0',
+            ],
         ], [
             'code.required' => 'Kode bahan baku wajib diisi.',
             'code.unique' => 'Kode bahan baku sudah digunakan.',
@@ -131,7 +193,7 @@ class RawMaterialController extends Controller
     }
 
     /**
-     * Menghapus bahan baku.
+     * Hapus bahan baku.
      */
     public function destroy(RawMaterial $rawMaterial)
     {

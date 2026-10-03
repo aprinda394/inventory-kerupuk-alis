@@ -1,246 +1,306 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+@extends('layouts.app')
 
-    <title>Tambah Produk - Inventory Kerupuk Alis</title>
+@section('title', 'Tambah Produk')
 
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
+@section('content')
 
-<body class="bg-slate-100 min-h-screen">
+<div class="mx-auto max-w-4xl space-y-6">
 
-    {{-- NAVBAR --}}
-    <nav class="bg-slate-900 text-white shadow">
-        <div class="max-w-7xl mx-auto px-6 py-4">
+    {{-- HEADER --}}
+    <div>
+        <div class="mb-2 flex items-center gap-2 text-sm text-slate-400">
+            <a
+                href="{{ route('dashboard') }}"
+                class="transition hover:text-blue-600"
+            >
+                Inventory
+            </a>
 
-            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-
-                <div>
-                    <h1 class="text-xl font-bold">
-                        Inventory Kerupuk Alis
-                    </h1>
-
-                    <p class="text-xs text-slate-400">
-                        Sistem Inventory & Monitoring Produksi
-                    </p>
-                </div>
-
-                <div class="flex flex-wrap gap-2 text-sm">
-
-                    <a
-                        href="{{ route('raw-materials.index') }}"
-                        class="px-3 py-2 rounded-lg hover:bg-slate-800"
-                    >
-                        Bahan Baku
-                    </a>
-
-                    <a
-                        href="{{ route('stock-transactions.index') }}"
-                        class="px-3 py-2 rounded-lg hover:bg-slate-800"
-                    >
-                        Transaksi Stok
-                    </a>
-
-                    <a
-                        href="{{ route('products.index') }}"
-                        class="px-3 py-2 rounded-lg bg-slate-700"
-                    >
-                        Produk
-                    </a>
-
-                    <a
-                        href="{{ route('production-plans.index') }}"
-                        class="px-3 py-2 rounded-lg hover:bg-slate-800"
-                    >
-                        Produksi
-                    </a>
-
-                </div>
-
-            </div>
-
-        </div>
-    </nav>
-
-
-    {{-- CONTENT --}}
-    <main class="max-w-4xl mx-auto px-6 py-8">
-
-        {{-- BACK --}}
-        <div class="mb-6">
+            <span>/</span>
 
             <a
                 href="{{ route('products.index') }}"
-                class="text-sm text-slate-500 hover:text-slate-900"
+                class="transition hover:text-blue-600"
             >
-                ← Kembali ke Data Produk
+                Produk
             </a>
 
-            <h2 class="text-2xl font-bold text-slate-900 mt-3">
-                Tambah Produk
-            </h2>
+            <span>/</span>
 
-            <p class="text-slate-500 mt-1">
-                Tambahkan data produk hasil produksi ke dalam sistem.
-            </p>
+            <span class="text-slate-500">
+                Tambah
+            </span>
+        </div>
+
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+
+            <div>
+                <h1 class="text-2xl font-bold text-slate-800">
+                    Tambah Produk
+                </h1>
+
+                <p class="mt-1 text-sm text-slate-500">
+                    Tambahkan data produk hasil produksi ke dalam sistem.
+                </p>
+            </div>
+
+            <a
+                href="{{ route('products.index') }}"
+                class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+            >
+                <svg
+                    class="h-5 w-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M15 19l-7-7 7-7"
+                    />
+                </svg>
+
+                Kembali
+            </a>
+
+        </div>
+    </div>
+
+
+    {{-- VALIDATION ERROR --}}
+    @if($errors->any())
+
+        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+
+            <div class="flex items-start gap-3">
+
+                <svg
+                    class="mt-0.5 h-5 w-5 shrink-0 text-red-600"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M12 9v4m0 4h.01M10.29 3.86l-7.82 13.5A2 2 0 004.2 20h15.6a2 2 0 001.73-2.64l-7.82-13.5a2 2 0 00-3.42 0z"
+                    />
+                </svg>
+
+                <div>
+                    <p class="font-semibold">
+                        Data belum dapat disimpan.
+                    </p>
+
+                    <ul class="mt-2 list-disc space-y-1 pl-5">
+                        @foreach($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+
+            </div>
+
+        </div>
+
+    @endif
+
+
+    {{-- FORM --}}
+    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+
+        {{-- FORM HEADER --}}
+        <div class="border-b border-slate-200 px-6 py-5 md:px-8">
+
+            <div class="flex items-start gap-3">
+
+                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-100">
+
+                    <svg
+                        class="h-5 w-5 text-blue-600"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                    >
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M12 4v16m8-8H4"
+                        />
+                    </svg>
+
+                </div>
+
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800">
+                        Informasi Produk
+                    </h2>
+
+                    <p class="mt-1 text-sm text-slate-500">
+                        Lengkapi data produk dengan benar.
+                    </p>
+                </div>
+
+            </div>
 
         </div>
 
 
-        {{-- FORM --}}
-        <div class="bg-white rounded-xl border shadow-sm">
+        {{-- FORM BODY --}}
+        <form
+            action="{{ route('products.store') }}"
+            method="POST"
+            class="p-6 md:p-8"
+        >
 
-            <div class="px-6 py-5 border-b">
+            @csrf
 
-                <h3 class="font-bold text-lg text-slate-900">
-                    Informasi Produk
-                </h3>
 
-                <p class="text-sm text-slate-500 mt-1">
-                    Lengkapi data produk dengan benar.
+            {{-- KODE PRODUK --}}
+            <div class="mb-6">
+
+                <label
+                    for="code"
+                    class="mb-2 block text-sm font-semibold text-slate-700"
+                >
+                    Kode Produk
+                    <span class="text-red-500">*</span>
+                </label>
+
+                <input
+                    type="text"
+                    id="code"
+                    name="code"
+                    value="{{ old('code') }}"
+                    placeholder="Contoh: KRK-001"
+                    maxlength="50"
+                    autocomplete="off"
+                    class="w-full rounded-xl border-slate-300 px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-blue-500"
+                    required
+                >
+
+                <p class="mt-1.5 text-xs text-slate-400">
+                    Gunakan kode unik untuk membedakan setiap produk.
                 </p>
+
+                @error('code')
+                    <p class="mt-1.5 text-sm text-red-600">
+                        {{ $message }}
+                    </p>
+                @enderror
 
             </div>
 
 
-            <form
-                action="{{ route('products.store') }}"
-                method="POST"
-                class="p-6"
-            >
+            {{-- NAMA PRODUK --}}
+            <div class="mb-6">
 
-                @csrf
+                <label
+                    for="name"
+                    class="mb-2 block text-sm font-semibold text-slate-700"
+                >
+                    Nama Produk
+                    <span class="text-red-500">*</span>
+                </label>
+
+                <input
+                    type="text"
+                    id="name"
+                    name="name"
+                    value="{{ old('name') }}"
+                    placeholder="Contoh: Kerupuk Alis Original"
+                    maxlength="150"
+                    autocomplete="off"
+                    class="w-full rounded-xl border-slate-300 px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-blue-500"
+                    required
+                >
+
+                @error('name')
+                    <p class="mt-1.5 text-sm text-red-600">
+                        {{ $message }}
+                    </p>
+                @enderror
+
+            </div>
 
 
-                {{-- KODE PRODUK --}}
-                <div class="mb-5">
+            {{-- SATUAN --}}
+            <div class="mb-6">
 
-                    <label
-                        for="code"
-                        class="block text-sm font-semibold text-slate-700 mb-2"
+                <label
+                    for="unit"
+                    class="mb-2 block text-sm font-semibold text-slate-700"
+                >
+                    Satuan
+                    <span class="text-red-500">*</span>
+                </label>
+
+                <select
+                    id="unit"
+                    name="unit"
+                    class="w-full rounded-xl border-slate-300 px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-blue-500"
+                    required
+                >
+
+                    <option value="">
+                        -- Pilih Satuan --
+                    </option>
+
+                    <option
+                        value="pcs"
+                        {{ old('unit') === 'pcs' ? 'selected' : '' }}
                     >
-                        Kode Produk
-                    </label>
+                        Pcs
+                    </option>
 
-                    <input
-                        type="text"
-                        id="code"
-                        name="code"
-                        value="{{ old('code') }}"
-                        placeholder="Contoh: KRK-001"
-                        class="w-full rounded-lg border-slate-300 focus:border-blue-500 focus:ring-blue-500"
-                        required
+                    <option
+                        value="kg"
+                        {{ old('unit') === 'kg' ? 'selected' : '' }}
                     >
+                        Kg
+                    </option>
 
-                    @error('code')
-                        <p class="mt-1 text-sm text-red-600">
-                            {{ $message }}
-                        </p>
-                    @enderror
-
-                </div>
-
-
-                {{-- NAMA PRODUK --}}
-                <div class="mb-5">
-
-                    <label
-                        for="name"
-                        class="block text-sm font-semibold text-slate-700 mb-2"
+                    <option
+                        value="pack"
+                        {{ old('unit') === 'pack' ? 'selected' : '' }}
                     >
-                        Nama Produk
-                    </label>
+                        Pack
+                    </option>
 
-                    <input
-                        type="text"
-                        id="name"
-                        name="name"
-                        value="{{ old('name') }}"
-                        placeholder="Contoh: Kerupuk Alis Original"
-                        class="w-full rounded-lg border-slate-300 focus:border-blue-500 focus:ring-blue-500"
-                        required
+                    <option
+                        value="dus"
+                        {{ old('unit') === 'dus' ? 'selected' : '' }}
                     >
+                        Dus
+                    </option>
 
-                    @error('name')
-                        <p class="mt-1 text-sm text-red-600">
-                            {{ $message }}
-                        </p>
-                    @enderror
+                </select>
 
-                </div>
+                @error('unit')
+                    <p class="mt-1.5 text-sm text-red-600">
+                        {{ $message }}
+                    </p>
+                @enderror
 
-
-                {{-- SATUAN --}}
-                <div class="mb-5">
-
-                    <label
-                        for="unit"
-                        class="block text-sm font-semibold text-slate-700 mb-2"
-                    >
-                        Satuan
-                    </label>
-
-                    <select
-                        id="unit"
-                        name="unit"
-                        class="w-full rounded-lg border-slate-300 focus:border-blue-500 focus:ring-blue-500"
-                        required
-                    >
-
-                        <option value="">
-                            -- Pilih Satuan --
-                        </option>
-
-                        <option
-                            value="pcs"
-                            {{ old('unit') == 'pcs' ? 'selected' : '' }}
-                        >
-                            Pcs
-                        </option>
-
-                        <option
-                            value="kg"
-                            {{ old('unit') == 'kg' ? 'selected' : '' }}
-                        >
-                            Kg
-                        </option>
-
-                        <option
-                            value="pack"
-                            {{ old('unit') == 'pack' ? 'selected' : '' }}
-                        >
-                            Pack
-                        </option>
-
-                        <option
-                            value="dus"
-                            {{ old('unit') == 'dus' ? 'selected' : '' }}
-                        >
-                            Dus
-                        </option>
-
-                    </select>
-
-                    @error('unit')
-                        <p class="mt-1 text-sm text-red-600">
-                            {{ $message }}
-                        </p>
-                    @enderror
-
-                </div>
+            </div>
 
 
-                {{-- STOK AWAL --}}
-                <div class="mb-6">
+            {{-- STOK AWAL --}}
+            <div class="mb-8">
 
-                    <label
-                        for="stock"
-                        class="block text-sm font-semibold text-slate-700 mb-2"
-                    >
-                        Stok Awal
-                    </label>
+                <label
+                    for="stock"
+                    class="mb-2 block text-sm font-semibold text-slate-700"
+                >
+                    Stok Awal
+                    <span class="text-red-500">*</span>
+                </label>
+
+                <div class="relative">
 
                     <input
                         type="number"
@@ -250,47 +310,62 @@
                         min="0"
                         step="0.01"
                         placeholder="0"
-                        class="w-full rounded-lg border-slate-300 focus:border-blue-500 focus:ring-blue-500"
+                        class="w-full rounded-xl border-slate-300 px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-blue-500"
                         required
                     >
 
-                    <p class="text-xs text-slate-500 mt-1">
-                        Isi dengan jumlah stok produk yang tersedia saat ini.
+                </div>
+
+                <p class="mt-1.5 text-xs text-slate-400">
+                    Isi dengan jumlah stok produk yang tersedia saat ini.
+                </p>
+
+                @error('stock')
+                    <p class="mt-1.5 text-sm text-red-600">
+                        {{ $message }}
                     </p>
+                @enderror
 
-                    @error('stock')
-                        <p class="mt-1 text-sm text-red-600">
-                            {{ $message }}
-                        </p>
-                    @enderror
-
-                </div>
+            </div>
 
 
-                {{-- BUTTON --}}
-                <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-5 border-t">
+            {{-- BUTTON --}}
+            <div class="flex flex-col-reverse gap-3 border-t border-slate-200 pt-6 sm:flex-row sm:justify-end">
 
-                    <a
-                        href="{{ route('products.index') }}"
-                        class="px-5 py-2.5 rounded-lg border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 text-center"
+                <a
+                    href="{{ route('products.index') }}"
+                    class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                >
+                    Batal
+                </a>
+
+                <button
+                    type="submit"
+                    class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 hover:shadow-md"
+                >
+                    <svg
+                        class="h-5 w-5"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
                     >
-                        Batal
-                    </a>
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M5 13l4 4L19 7"
+                        />
+                    </svg>
 
-                    <button
-                        type="submit"
-                        class="px-5 py-2.5 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700"
-                    >
-                        Simpan Produk
-                    </button>
+                    Simpan Produk
+                </button>
 
-                </div>
+            </div>
 
-            </form>
+        </form>
 
-        </div>
+    </div>
 
-    </main>
+</div>
 
-</body>
-</html>
+@endsection

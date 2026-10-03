@@ -1,975 +1,661 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Detail Produksi</title>
+@extends('layouts.app')
 
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
+@section('title', 'Detail Produksi')
 
-<body class="bg-slate-100 text-slate-800">
+@section('content')
 
-<nav class="bg-slate-900 text-white shadow">
-    <div class="max-w-7xl mx-auto px-6 py-4">
-        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+<div class="mx-auto max-w-7xl space-y-6">
 
+    @php
+        $product = $productionPlan->product;
+
+        $totalStages = $productionPlan->productionStages->count();
+        $completedStages = $productionPlan->productionStages
+            ->where('status', 'completed')
+            ->count();
+
+        $progress = $totalStages > 0
+            ? round(($completedStages / $totalStages) * 100)
+            : 0;
+
+        $stockAlreadyProcessed =
+            $productionPlan->material_stock_deducted_at &&
+            $productionPlan->product_stock_added_at;
+    @endphp
+
+    {{-- HEADER --}}
+    <div>
+        <div class="mb-2 flex flex-wrap items-center gap-2 text-sm text-slate-400">
+            <a href="{{ route('dashboard') }}" class="transition hover:text-blue-600">
+                Inventory
+            </a>
+            <span>/</span>
+            <a href="{{ route('production-plans.index') }}" class="transition hover:text-blue-600">
+                Produksi
+            </a>
+            <span>/</span>
+            <span class="text-slate-500">Detail</span>
+        </div>
+
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h1 class="text-xl font-bold">
-                    Inventory Kerupuk Alis
+                <h1 class="text-2xl font-bold text-slate-800">
+                    {{ $productionPlan->production_code }}
                 </h1>
-
-                <p class="text-xs text-slate-400">
-                    Sistem Inventory & Produksi
+                <p class="mt-1 text-sm text-slate-500">
+                    Detail rencana dan monitoring proses produksi.
                 </p>
             </div>
 
-            <div class="flex flex-wrap gap-2 text-sm">
-
-                <a
-                    href="{{ route('raw-materials.index') }}"
-                    class="px-4 py-2 rounded-lg hover:bg-slate-700"
-                >
-                    Bahan Baku
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ route('production-plans.index') }}"
+                   class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                    </svg>
+                    Kembali
                 </a>
 
-                <a
-                    href="{{ route('stock-transactions.index') }}"
-                    class="px-4 py-2 rounded-lg hover:bg-slate-700"
-                >
-                    Transaksi Stok
-                </a>
-
-                <a
-                    href="{{ route('products.index') }}"
-                    class="px-4 py-2 rounded-lg hover:bg-slate-700"
-                >
-                    Produk
-                </a>
-
-                <a
-                    href="{{ route('production-plans.index') }}"
-                    class="px-4 py-2 rounded-lg bg-slate-700"
-                >
-                    Produksi
-                </a>
-
+                @if(!$stockAlreadyProcessed)
+                    <a href="{{ route('production-plans.edit', $productionPlan) }}"
+                       class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                        </svg>
+                        Edit Produksi
+                    </a>
+                @endif
             </div>
-
         </div>
     </div>
-</nav>
 
-<main class="max-w-6xl mx-auto px-6 py-8">
-
-    {{-- Flash Message --}}
+    {{-- FLASH MESSAGE --}}
     @if(session('success'))
-
-        <div class="mb-6 rounded-lg bg-green-100 border border-green-300 px-4 py-3 text-green-800">
+        <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
             {{ session('success') }}
         </div>
-
     @endif
 
     @if(session('error'))
-
-        <div class="mb-6 rounded-lg bg-red-100 border border-red-300 px-4 py-3 text-red-800">
+        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {{ session('error') }}
         </div>
-
     @endif
 
-
-    {{-- Header --}}
-    <div class="mb-6">
-
-        <a
-            href="{{ route('production-plans.index') }}"
-            class="text-sm text-slate-500 hover:text-slate-900"
-        >
-            ← Kembali ke Perencanaan Produksi
-        </a>
-
-        <div class="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mt-3">
-
-            <div>
-
-                <h2 class="text-2xl font-bold">
-                    {{ $productionPlan->production_code }}
-                </h2>
-
-                <p class="text-slate-500">
-                    Detail rencana produksi
-                </p>
-
-            </div>
-
-            <div class="flex gap-2">
-
-                <a
-                    href="{{ route('production-plans.edit', $productionPlan) }}"
-                    class="px-5 py-3 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700"
-                >
-                    Edit Produksi
-                </a>
-
-            </div>
-
+    {{-- VALIDATION ERRORS --}}
+    @if($errors->any())
+        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <p class="font-semibold">Ada data yang belum valid.</p>
+            <ul class="mt-2 list-disc space-y-1 pl-5">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
         </div>
+    @endif
 
-    </div>
+    {{-- INFORMASI PRODUKSI DAN PRODUK --}}
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
 
+        {{-- INFORMASI PRODUKSI --}}
+        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="border-b border-slate-200 px-6 py-5">
+                <h2 class="text-lg font-bold text-slate-800">
+                    Informasi Produksi
+                </h2>
+                <p class="mt-1 text-sm text-slate-500">
+                    Informasi utama rencana produksi.
+                </p>
+            </div>
 
-    {{-- Informasi Produksi & Produk --}}
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-
-        {{-- Informasi Produksi --}}
-        <div class="bg-white rounded-xl border shadow-sm p-6">
-
-            <h3 class="font-bold text-lg mb-5">
-                Informasi Produksi
-            </h3>
-
-            <div class="space-y-4">
+            <div class="space-y-5 p-6">
 
                 <div>
-
-                    <p class="text-sm text-slate-500">
-                        Kode Produksi
-                    </p>
-
-                    <p class="font-semibold">
+                    <p class="text-sm text-slate-500">Kode Produksi</p>
+                    <p class="mt-1 font-semibold text-slate-800">
                         {{ $productionPlan->production_code }}
                     </p>
-
                 </div>
 
-
                 <div>
-
-                    <p class="text-sm text-slate-500">
-                        Produk
+                    <p class="text-sm text-slate-500">Produk</p>
+                    <p class="mt-1 font-semibold text-slate-800">
+                        {{ $product?->name ?? '-' }}
                     </p>
-
-                    <p class="font-semibold">
-                        {{ $productionPlan->product->name }}
+                    <p class="mt-1 text-xs text-slate-500">
+                        {{ $product?->code ?? '-' }}
                     </p>
-
-                    <p class="text-xs text-slate-500">
-                        {{ $productionPlan->product->code }}
-                    </p>
-
                 </div>
 
-
                 <div>
-
-                    <p class="text-sm text-slate-500">
-                        Target Produksi
-                    </p>
-
-                    <p class="font-semibold">
-
+                    <p class="text-sm text-slate-500">Target Produksi</p>
+                    <p class="mt-1 font-semibold text-slate-800">
                         {{ number_format($productionPlan->target_quantity, 2, ',', '.') }}
-
-                        {{ $productionPlan->product->unit }}
-
+                        {{ $product?->unit ?? '' }}
                     </p>
-
                 </div>
 
-
                 <div>
-
-                    <p class="text-sm text-slate-500">
-                        Tanggal Produksi
+                    <p class="text-sm text-slate-500">Tanggal Produksi</p>
+                    <p class="mt-1 font-semibold text-slate-800">
+                        {{ $productionPlan->production_date?->format('d/m/Y') ?? '-' }}
                     </p>
-
-                    <p class="font-semibold">
-                        {{ $productionPlan->production_date->format('d/m/Y') }}
-                    </p>
-
                 </div>
 
-
                 <div>
-
-                    <p class="text-sm text-slate-500">
-                        Status
-                    </p>
-
+                    <p class="text-sm text-slate-500">Status Produksi</p>
 
                     @if($productionPlan->status === 'planned')
-
-                        <span class="inline-block mt-1 px-3 py-1 rounded-full bg-blue-100 text-blue-700 text-sm font-semibold">
+                        <span class="mt-2 inline-flex rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700">
                             Direncanakan
                         </span>
-
                     @elseif($productionPlan->status === 'in_progress')
-
-                        <span class="inline-block mt-1 px-3 py-1 rounded-full bg-yellow-100 text-yellow-700 text-sm font-semibold">
+                        <span class="mt-2 inline-flex rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
                             Sedang Berjalan
                         </span>
-
                     @elseif($productionPlan->status === 'completed')
-
-                        <span class="inline-block mt-1 px-3 py-1 rounded-full bg-green-100 text-green-700 text-sm font-semibold">
+                        <span class="mt-2 inline-flex rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
                             Selesai
                         </span>
-
                     @else
-
-                        <span class="inline-block mt-1 px-3 py-1 rounded-full bg-red-100 text-red-700 text-sm font-semibold">
+                        <span class="mt-2 inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
                             Dibatalkan
                         </span>
-
                     @endif
+                </div>
 
+                @if($productionPlan->result_quantity !== null)
+                    <div>
+                        <p class="text-sm text-slate-500">Hasil Produksi</p>
+                        <p class="mt-1 font-semibold text-slate-800">
+                            {{ number_format($productionPlan->result_quantity, 2, ',', '.') }}
+                            {{ $product?->unit ?? '' }}
+                        </p>
+                    </div>
+                @endif
+
+            </div>
+        </div>
+
+        {{-- INFORMASI PRODUK --}}
+        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="border-b border-slate-200 px-6 py-5">
+                <h2 class="text-lg font-bold text-slate-800">
+                    Informasi Produk
+                </h2>
+                <p class="mt-1 text-sm text-slate-500">
+                    Informasi produk yang akan diproduksi.
+                </p>
+            </div>
+
+            <div class="space-y-5 p-6">
+
+                <div>
+                    <p class="text-sm text-slate-500">Kode Produk</p>
+                    <p class="mt-1 font-semibold text-slate-800">
+                        {{ $product?->code ?? '-' }}
+                    </p>
+                </div>
+
+                <div>
+                    <p class="text-sm text-slate-500">Nama Produk</p>
+                    <p class="mt-1 font-semibold text-slate-800">
+                        {{ $product?->name ?? '-' }}
+                    </p>
+                </div>
+
+                <div>
+                    <p class="text-sm text-slate-500">Satuan</p>
+                    <p class="mt-1 font-semibold text-slate-800">
+                        {{ $product?->unit ?? '-' }}
+                    </p>
+                </div>
+
+                <div>
+                    <p class="text-sm text-slate-500">Stok Produk Saat Ini</p>
+                    <p class="mt-1 font-semibold text-slate-800">
+                        {{ number_format($product?->stock ?? 0, 2, ',', '.') }}
+                        {{ $product?->unit ?? '' }}
+                    </p>
                 </div>
 
             </div>
-
         </div>
-
-
-        {{-- Informasi Produk --}}
-        <div class="bg-white rounded-xl border shadow-sm p-6">
-
-            <h3 class="font-bold text-lg mb-5">
-                Informasi Produk
-            </h3>
-
-            <div class="space-y-4">
-
-                <div>
-
-                    <p class="text-sm text-slate-500">
-                        Kode Produk
-                    </p>
-
-                    <p class="font-semibold">
-                        {{ $productionPlan->product->code }}
-                    </p>
-
-                </div>
-
-
-                <div>
-
-                    <p class="text-sm text-slate-500">
-                        Nama Produk
-                    </p>
-
-                    <p class="font-semibold">
-                        {{ $productionPlan->product->name }}
-                    </p>
-
-                </div>
-
-
-                <div>
-
-                    <p class="text-sm text-slate-500">
-                        Satuan
-                    </p>
-
-                    <p class="font-semibold">
-                        {{ $productionPlan->product->unit }}
-                    </p>
-
-                </div>
-
-
-                <div>
-
-                    <p class="text-sm text-slate-500">
-                        Stok Produk Saat Ini
-                    </p>
-
-                    <p class="font-semibold">
-
-                        {{ number_format($productionPlan->product->stock, 2, ',', '.') }}
-
-                        {{ $productionPlan->product->unit }}
-
-                    </p>
-
-                </div>
-
-            </div>
-
-        </div>
-
     </div>
 
+    {{-- KEBUTUHAN BAHAN BAKU --}}
+    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 
-    {{-- Kebutuhan Bahan Baku --}}
-    <div class="bg-white rounded-xl border shadow-sm p-6">
-
-        <div class="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-5">
-
+        <div class="flex flex-col gap-4 border-b border-slate-200 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
-
-                <h3 class="font-bold text-lg">
+                <h2 class="text-lg font-bold text-slate-800">
                     Kebutuhan Bahan Baku
-                </h3>
-
-                <p class="text-sm text-slate-500">
-                    Kebutuhan bahan baku untuk rencana produksi ini.
+                </h2>
+                <p class="mt-1 text-sm text-slate-500">
+                    Daftar kebutuhan bahan untuk rencana produksi ini.
                 </p>
-
             </div>
 
-
-            <a
-                href="{{ route('material-requirements.create', $productionPlan) }}"
-                class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-700"
-            >
-                + Tambah Bahan
-            </a>
-
+            @if(!$stockAlreadyProcessed)
+                <a href="{{ route('material-requirements.create', $productionPlan) }}"
+                   class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v14m-7-7h14"/>
+                    </svg>
+                    Tambah Bahan
+                </a>
+            @endif
         </div>
 
-
-        {{-- Success Message --}}
-        @if(session('success'))
-
-            <div class="mb-5 rounded-lg bg-green-100 border border-green-300 px-4 py-3 text-green-800">
-
-                {{ session('success') }}
-
-            </div>
-
-        @endif
-
-
-        {{-- Error Message --}}
-        @if($errors->any())
-
-            <div class="mb-5 rounded-lg bg-red-100 border border-red-300 px-4 py-3 text-red-800">
-
-                <ul class="list-disc pl-5">
-
-                    @foreach($errors->all() as $error)
-
-                        <li>
-                            {{ $error }}
-                        </li>
-
-                    @endforeach
-
-                </ul>
-
-            </div>
-
-        @endif
-
-
-        {{-- Jika Ada Kebutuhan Bahan --}}
         @if($productionPlan->materialRequirements->count() > 0)
 
             <div class="overflow-x-auto">
-
-                <table class="w-full text-sm">
-
-                    <thead class="bg-slate-50 border-b">
-
+                <table class="w-full min-w-[750px] text-sm">
+                    <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                         <tr>
-
-                            <th class="px-4 py-3 text-left">
-                                Bahan Baku
-                            </th>
-
-                            <th class="px-4 py-3 text-left">
-                                Kebutuhan
-                            </th>
-
-                            <th class="px-4 py-3 text-left">
-                                Stok Tersedia
-                            </th>
-
-                            <th class="px-4 py-3 text-left">
-                                Kekurangan
-                            </th>
-
-                            <th class="px-4 py-3 text-left">
-                                Status
-                            </th>
-
-                            <th class="px-4 py-3 text-center">
-                                Aksi
-                            </th>
-
+                            <th class="px-6 py-4 text-left font-semibold">Bahan Baku</th>
+                            <th class="px-6 py-4 text-left font-semibold">Kebutuhan</th>
+                            <th class="px-6 py-4 text-left font-semibold">Stok Tersedia</th>
+                            <th class="px-6 py-4 text-left font-semibold">Kekurangan</th>
+                            <th class="px-6 py-4 text-left font-semibold">Status</th>
+                            <th class="px-6 py-4 text-center font-semibold">Aksi</th>
                         </tr>
-
                     </thead>
 
-
-                    <tbody class="divide-y">
-
+                    <tbody class="divide-y divide-slate-100">
                         @foreach($productionPlan->materialRequirements as $requirement)
+                            <tr class="transition hover:bg-slate-50">
 
-                            <tr class="hover:bg-slate-50">
-
-                                {{-- Bahan --}}
-                                <td class="px-4 py-4">
-
-                                    <div class="font-semibold">
-                                        {{ $requirement->rawMaterial->name }}
-                                    </div>
-
-                                    <div class="text-xs text-slate-500">
-                                        {{ $requirement->rawMaterial->code }}
-                                    </div>
-
+                                <td class="px-6 py-4">
+                                    <p class="font-semibold text-slate-800">
+                                        {{ $requirement->rawMaterial?->name ?? 'Bahan tidak tersedia' }}
+                                    </p>
+                                    <p class="mt-1 text-xs text-slate-500">
+                                        {{ $requirement->rawMaterial?->code ?? '-' }}
+                                    </p>
                                 </td>
 
-
-                                {{-- Kebutuhan --}}
-                                <td class="px-4 py-4">
-
+                                <td class="px-6 py-4 text-slate-700">
                                     {{ number_format($requirement->required_quantity, 2, ',', '.') }}
-
-                                    {{ $requirement->rawMaterial->unit }}
-
+                                    {{ $requirement->rawMaterial?->unit ?? '' }}
                                 </td>
 
-
-                                {{-- Stok --}}
-                                <td class="px-4 py-4">
-
+                                <td class="px-6 py-4 text-slate-700">
                                     {{ number_format($requirement->available_stock, 2, ',', '.') }}
-
-                                    {{ $requirement->rawMaterial->unit }}
-
+                                    {{ $requirement->rawMaterial?->unit ?? '' }}
                                 </td>
 
-
-                                {{-- Kekurangan --}}
-                                <td class="px-4 py-4">
-
+                                <td class="px-6 py-4">
                                     @if($requirement->shortage > 0)
-
                                         <span class="font-semibold text-red-600">
-
                                             {{ number_format($requirement->shortage, 2, ',', '.') }}
-
-                                            {{ $requirement->rawMaterial->unit }}
-
+                                            {{ $requirement->rawMaterial?->unit ?? '' }}
                                         </span>
-
                                     @else
-
-                                        <span class="text-slate-500">
-                                            -
-                                        </span>
-
+                                        <span class="text-slate-400">-</span>
                                     @endif
-
                                 </td>
 
-
-                                {{-- Status --}}
-                                <td class="px-4 py-4">
-
+                                <td class="px-6 py-4">
                                     @if($requirement->status === 'available')
-
-                                        <span class="px-3 py-1 rounded-full bg-green-100 text-green-700 text-xs font-semibold">
+                                        <span class="inline-flex rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
                                             Tersedia
                                         </span>
-
                                     @else
-
-                                        <span class="px-3 py-1 rounded-full bg-red-100 text-red-700 text-xs font-semibold">
+                                        <span class="inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
                                             Kurang
                                         </span>
-
                                     @endif
-
                                 </td>
 
+                                <td class="px-6 py-4 text-center">
+                                    @if(!$stockAlreadyProcessed)
+                                        <form action="{{ route('material-requirements.destroy', $requirement) }}"
+                                              method="POST"
+                                              onsubmit="return confirm('Yakin ingin menghapus kebutuhan bahan ini?')">
+                                            @csrf
+                                            @method('DELETE')
 
-                                {{-- Aksi --}}
-                                <td class="px-4 py-4 text-center">
-
-                                    <form
-                                        action="{{ route('material-requirements.destroy', $requirement) }}"
-                                        method="POST"
-                                        onsubmit="return confirm('Yakin ingin menghapus kebutuhan bahan ini?')"
-                                    >
-
-                                        @csrf
-
-                                        @method('DELETE')
-
-                                        <button
-                                            type="submit"
-                                            class="px-3 py-2 rounded-lg bg-red-100 text-red-700 hover:bg-red-200"
-                                        >
-                                            Hapus
-                                        </button>
-
-                                    </form>
-
+                                            <button type="submit"
+                                                    class="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-100">
+                                                Hapus
+                                            </button>
+                                        </form>
+                                    @else
+                                        <span class="text-xs text-slate-400">Terkunci</span>
+                                    @endif
                                 </td>
 
                             </tr>
-
                         @endforeach
-
                     </tbody>
-
                 </table>
-
             </div>
 
+            {{-- RINGKASAN BAHAN --}}
+            <div class="grid grid-cols-1 gap-4 border-t border-slate-200 p-6 sm:grid-cols-3">
 
-            {{-- Ringkasan --}}
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6 pt-6 border-t">
-
-                <div class="rounded-lg bg-slate-50 border p-4">
-
-                    <p class="text-sm text-slate-500">
-                        Total Bahan
-                    </p>
-
-                    <p class="text-2xl font-bold mt-1">
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <p class="text-sm text-slate-500">Total Bahan</p>
+                    <p class="mt-1 text-2xl font-bold text-slate-800">
                         {{ $productionPlan->materialRequirements->count() }}
                     </p>
-
                 </div>
 
-
-                <div class="rounded-lg bg-green-50 border border-green-200 p-4">
-
-                    <p class="text-sm text-green-700">
-                        Bahan Tersedia
-                    </p>
-
-                    <p class="text-2xl font-bold text-green-700 mt-1">
-
+                <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                    <p class="text-sm text-emerald-700">Bahan Tersedia</p>
+                    <p class="mt-1 text-2xl font-bold text-emerald-700">
                         {{ $productionPlan->materialRequirements->where('status', 'available')->count() }}
-
                     </p>
-
                 </div>
 
-
-                <div class="rounded-lg bg-red-50 border border-red-200 p-4">
-
-                    <p class="text-sm text-red-700">
-                        Bahan Kurang
-                    </p>
-
-                    <p class="text-2xl font-bold text-red-700 mt-1">
-
+                <div class="rounded-xl border border-red-200 bg-red-50 p-4">
+                    <p class="text-sm text-red-700">Bahan Kurang</p>
+                    <p class="mt-1 text-2xl font-bold text-red-700">
                         {{ $productionPlan->materialRequirements->where('status', 'shortage')->count() }}
-
                     </p>
-
                 </div>
 
             </div>
 
         @else
-
-            {{-- Jika Belum Ada Bahan --}}
-            <div class="border border-dashed rounded-lg p-8 text-center text-slate-500">
-
-                <div class="text-4xl mb-3">
-                    📦
+            <div class="p-10 text-center">
+                <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+                    <svg class="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+                    </svg>
                 </div>
-
-                <p class="font-semibold">
+                <p class="mt-4 font-semibold text-slate-700">
                     Belum ada kebutuhan bahan baku.
                 </p>
-
-                <p class="text-sm mt-1">
-                    Klik tombol "Tambah Bahan" untuk menentukan kebutuhan bahan produksi.
+                <p class="mt-1 text-sm text-slate-500">
+                    Klik tombol Tambah Bahan untuk menentukan kebutuhan bahan produksi.
                 </p>
-
             </div>
-
         @endif
 
     </div>
 
-
-    {{-- Monitoring Produksi --}}
-    <div class="bg-white rounded-xl border shadow-sm p-6 mt-6">
-
-        <div class="mb-5">
-
-            <h3 class="font-bold text-lg">
-                {{-- MONITORING TAHAPAN PRODUKSI --}}
-<div class="bg-white rounded-xl border shadow-sm p-6 mt-6">
-
-    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
-
-        <div>
-            <h3 class="font-bold text-lg text-slate-900">
-                Monitoring Tahapan Produksi
-            </h3>
-
-            <p class="text-sm text-slate-500 mt-1">
-                Pantau perkembangan proses produksi dari awal hingga pengemasan.
-            </p>
-        </div>
-
-        @php
-            $totalStages = $productionPlan->productionStages->count();
-
-            $completedStages = $productionPlan->productionStages
-                ->where('status', 'completed')
-                ->count();
-
-            $progress = $totalStages > 0
-                ? round(($completedStages / $totalStages) * 100)
-                : 0;
-        @endphp
-
-        <div class="text-right">
-
-            <p class="text-sm text-slate-500">
-                Progress Produksi
-            </p>
-
-            <p class="text-2xl font-bold text-blue-600">
-                {{ $progress }}%
-            </p>
-
-        </div>
-
-    </div>
-
-
-    {{-- PROGRESS BAR --}}
-    <div class="mb-8">
-
-        <div class="w-full bg-slate-200 rounded-full h-3">
-
-            <div
-                class="bg-blue-600 h-3 rounded-full transition-all duration-500"
-                style="width: {{ $progress }}%"
-            ></div>
-
-        </div>
-
-        <div class="flex justify-between mt-2 text-xs text-slate-500">
-
-            <span>
-                {{ $completedStages }} dari {{ $totalStages }} tahap selesai
-            </span>
-
-            <span>
-                {{ $progress }}%
-            </span>
-
-        </div>
-
-    </div>
-
-
-    {{-- STAGES --}}
-    <div class="space-y-4">
-
-        @foreach($productionPlan->productionStages as $stage)
-
-            @php
-
-                $stageNumber = $loop->iteration;
-
-                $stageColor = match($stage->status) {
-                    'completed' => 'green',
-                    'in_progress' => 'yellow',
-                    default => 'slate',
-                };
-
-            @endphp
-
-
-            <div class="border border-slate-200 rounded-xl p-5">
-
-                <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-5">
-
-
-                    {{-- LEFT --}}
-                    <div class="flex gap-4">
-
-                        <div
-                            class="
-                                flex-shrink-0
-                                w-10
-                                h-10
-                                rounded-full
-                                flex
-                                items-center
-                                justify-center
-                                font-bold
-
-                                @if($stage->status === 'completed')
-                                    bg-green-100 text-green-700
-                                @elseif($stage->status === 'in_progress')
-                                    bg-yellow-100 text-yellow-700
-                                @else
-                                    bg-slate-100 text-slate-600
-                                @endif
-                            "
-                        >
-                            {{ $stageNumber }}
-                        </div>
-
-
-                        <div>
-
-                            <h4 class="font-bold text-slate-900">
-                                {{ $stage->stage_label }}
-                            </h4>
-
-                            <p class="text-sm mt-1">
-
-                                @if($stage->status === 'completed')
-
-                                    <span class="text-green-700 font-semibold">
-                                        Selesai
-                                    </span>
-
-                                @elseif($stage->status === 'in_progress')
-
-                                    <span class="text-yellow-700 font-semibold">
-                                        Sedang Berjalan
-                                    </span>
-
-                                @else
-
-                                    <span class="text-slate-500 font-semibold">
-                                        Belum Dimulai
-                                    </span>
-
-                                @endif
-
-                            </p>
-
-
-                            @if($stage->start_time)
-
-                                <p class="text-xs text-slate-500 mt-2">
-                                    Mulai:
-                                    {{ $stage->start_time->format('d/m/Y H:i') }}
-                                </p>
-
-                            @endif
-
-
-                            @if($stage->end_time)
-
-                                <p class="text-xs text-slate-500 mt-1">
-                                    Selesai:
-                                    {{ $stage->end_time->format('d/m/Y H:i') }}
-                                </p>
-
-                            @endif
-
-                        </div>
-
-                    </div>
-
-
-                    {{-- FORM UPDATE --}}
-                    <form
-                        action="{{ route('production-stages.update', $stage) }}"
-                        method="POST"
-                        class="w-full lg:w-96"
-                    >
-
-                        @csrf
-                        @method('PATCH')
-
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-
-                            <div>
-
-                                <label class="block text-xs font-semibold text-slate-600 mb-1">
-                                    Status
-                                </label>
-
-                                <select
-                                    name="status"
-                                    class="w-full rounded-lg border-slate-300 text-sm focus:border-blue-500 focus:ring-blue-500"
-                                >
-
-                                    <option
-                                        value="not_started"
-                                        {{ $stage->status === 'not_started' ? 'selected' : '' }}
-                                    >
-                                        Belum Dimulai
-                                    </option>
-
-                                    <option
-                                        value="in_progress"
-                                        {{ $stage->status === 'in_progress' ? 'selected' : '' }}
-                                    >
-                                        Sedang Berjalan
-                                    </option>
-
-                                    <option
-                                        value="completed"
-                                        {{ $stage->status === 'completed' ? 'selected' : '' }}
-                                    >
-                                        Selesai
-                                    </option>
-
-                                </select>
-
-                            </div>
-
-
-                            <div class="flex items-end">
-
-                                <button
-                                    type="submit"
-                                    class="w-full px-4 py-2.5 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700"
-                                >
-                                    Perbarui
-                                </button>
-
-                            </div>
-
-                        </div>
-
-
-                        <div class="mt-3">
-
-                            <label class="block text-xs font-semibold text-slate-600 mb-1">
-                                Catatan
-                            </label>
-
-                            <textarea
-                                name="notes"
-                                rows="2"
-                                placeholder="Tambahkan catatan tahapan..."
-                                class="w-full rounded-lg border-slate-300 text-sm focus:border-blue-500 focus:ring-blue-500"
-                            >{{ $stage->notes }}</textarea>
-
-                        </div>
-
-                    </form>
-
+    {{-- MONITORING TAHAPAN PRODUKSI --}}
+    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+
+        <div class="border-b border-slate-200 px-6 py-5">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800">
+                        Monitoring Tahapan Produksi
+                    </h2>
+                    <p class="mt-1 text-sm text-slate-500">
+                        Pantau perkembangan proses dari adonan hingga pengemasan.
+                    </p>
                 </div>
 
+                <div class="text-left sm:text-right">
+                    <p class="text-sm text-slate-500">Progress Produksi</p>
+                    <p class="text-2xl font-bold text-blue-600">
+                        {{ $progress }}%
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="p-6">
+
+            {{-- PROGRESS BAR --}}
+            <div class="mb-6">
+                <div class="h-3 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div class="h-full rounded-full bg-blue-600 transition-all duration-500"
+                         style="width: {{ $progress }}%">
+                    </div>
+                </div>
+
+                <div class="mt-2 flex justify-between text-xs text-slate-500">
+                    <span>{{ $completedStages }} dari {{ $totalStages }} tahap selesai</span>
+                    <span>{{ $progress }}%</span>
+                </div>
             </div>
 
-        @endforeach
+            {{-- DAFTAR TAHAP --}}
+            @if($totalStages > 0)
 
+                <div class="space-y-4">
+                    @foreach($productionPlan->productionStages as $stage)
+
+                        <div class="rounded-xl border border-slate-200 p-5">
+
+                            <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+
+                                {{-- INFORMASI TAHAP --}}
+                                <div class="flex gap-4">
+                                    <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold
+                                        @if($stage->status === 'completed')
+                                            bg-emerald-100 text-emerald-700
+                                        @elseif($stage->status === 'in_progress')
+                                            bg-amber-100 text-amber-700
+                                        @else
+                                            bg-slate-100 text-slate-600
+                                        @endif">
+                                        {{ $loop->iteration }}
+                                    </div>
+
+                                    <div>
+                                        <h3 class="font-bold text-slate-800">
+                                            {{ $stage->stage_label }}
+                                        </h3>
+
+                                        <div class="mt-1">
+                                            @if($stage->status === 'completed')
+                                                <span class="text-sm font-semibold text-emerald-700">
+                                                    Selesai
+                                                </span>
+                                            @elseif($stage->status === 'in_progress')
+                                                <span class="text-sm font-semibold text-amber-700">
+                                                    Sedang Berjalan
+                                                </span>
+                                            @else
+                                                <span class="text-sm font-semibold text-slate-500">
+                                                    Belum Dimulai
+                                                </span>
+                                            @endif
+                                        </div>
+
+                                        @if($stage->start_time)
+                                            <p class="mt-2 text-xs text-slate-500">
+                                                Mulai: {{ $stage->start_time->format('d/m/Y H:i') }}
+                                            </p>
+                                        @endif
+
+                                        @if($stage->end_time)
+                                            <p class="mt-1 text-xs text-slate-500">
+                                                Selesai: {{ $stage->end_time->format('d/m/Y H:i') }}
+                                            </p>
+                                        @endif
+
+                                        @if($stage->notes)
+                                            <div class="mt-3 rounded-lg bg-slate-50 px-3 py-2">
+                                                <p class="text-xs font-semibold text-slate-500">Catatan</p>
+                                                <p class="mt-1 whitespace-pre-line text-sm text-slate-700">
+                                                    {{ $stage->notes }}
+                                                </p>
+                                            </div>
+                                        @endif
+                                    </div>
+                                </div>
+
+                                {{-- FORM UPDATE TAHAP --}}
+                                @if(!$stockAlreadyProcessed)
+                                    <form action="{{ route('production-stages.update', $stage) }}"
+                                          method="POST"
+                                          class="w-full space-y-3 lg:max-w-md">
+                                        @csrf
+                                        @method('PATCH')
+
+                                        <div>
+                                            <label for="status_{{ $stage->id }}"
+                                                   class="mb-1 block text-xs font-semibold text-slate-600">
+                                                Status Tahapan
+                                            </label>
+
+                                            <select id="status_{{ $stage->id }}"
+                                                    name="status"
+                                                    class="w-full rounded-xl border-slate-300 text-sm focus:border-blue-500 focus:ring-blue-500">
+                                                <option value="not_started" {{ $stage->status === 'not_started' ? 'selected' : '' }}>
+                                                    Belum Dimulai
+                                                </option>
+                                                <option value="in_progress" {{ $stage->status === 'in_progress' ? 'selected' : '' }}>
+                                                    Sedang Berjalan
+                                                </option>
+                                                <option value="completed" {{ $stage->status === 'completed' ? 'selected' : '' }}>
+                                                    Selesai
+                                                </option>
+                                            </select>
+                                        </div>
+
+                                        <div>
+                                            <label for="notes_{{ $stage->id }}"
+                                                   class="mb-1 block text-xs font-semibold text-slate-600">
+                                                Catatan Tahapan
+                                            </label>
+
+                                            <textarea id="notes_{{ $stage->id }}"
+                                                      name="notes"
+                                                      rows="2"
+                                                      placeholder="Tambahkan catatan tahapan..."
+                                                      class="w-full rounded-xl border-slate-300 text-sm focus:border-blue-500 focus:ring-blue-500">{{ $stage->notes }}</textarea>
+                                        </div>
+
+                                        <div class="flex justify-end">
+                                            <button type="submit"
+                                                    class="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700">
+                                                Simpan Perubahan
+                                            </button>
+                                        </div>
+                                    </form>
+                                @else
+                                    <div class="rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-500">
+                                        Tahapan terkunci karena stok sudah diproses.
+                                    </div>
+                                @endif
+
+                            </div>
+                        </div>
+
+                    @endforeach
+                </div>
+
+            @else
+                <div class="rounded-xl border border-dashed border-slate-300 p-8 text-center">
+                    <p class="font-semibold text-slate-700">
+                        Tahapan produksi belum tersedia.
+                    </p>
+                    <p class="mt-1 text-sm text-slate-500">
+                        Pastikan tahapan produksi dibuat saat rencana produksi disimpan.
+                    </p>
+                </div>
+            @endif
+
+        </div>
+    </div>
+
+    {{-- PENYELESAIAN PRODUKSI --}}
+    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div class="border-b border-slate-200 px-6 py-5">
+            <h2 class="text-lg font-bold text-slate-800">
+                Penyelesaian Produksi
+            </h2>
+            <p class="mt-1 text-sm text-slate-500">
+                Catat hasil produksi dan proses perubahan stok setelah seluruh tahapan selesai.
+            </p>
+        </div>
+
+        <div class="p-6">
+
+            @if($stockAlreadyProcessed)
+                <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-5">
+                    <p class="font-semibold text-emerald-800">
+                        Produksi telah diselesaikan dan stok sudah diproses.
+                    </p>
+                    <p class="mt-1 text-sm text-emerald-700">
+                        Bahan baku telah dikurangi dan hasil produksi telah ditambahkan ke stok produk.
+                    </p>
+
+                    @if($productionPlan->result_quantity !== null)
+                        <p class="mt-3 text-sm font-semibold text-emerald-800">
+                            Hasil produksi:
+                            {{ number_format($productionPlan->result_quantity, 2, ',', '.') }}
+                            {{ $product?->unit ?? '' }}
+                        </p>
+                    @endif
+                </div>
+
+            @elseif($totalStages > 0 && $completedStages === $totalStages)
+                <form action="{{ route('production-plans.complete', $productionPlan) }}"
+                      method="POST"
+                      onsubmit="return confirm('Selesaikan produksi sekarang? Stok bahan baku akan dikurangi dan stok produk akan ditambahkan.')"
+                      class="space-y-4">
+                    @csrf
+                    @method('PATCH')
+
+                    <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                        <p class="font-semibold text-emerald-800">
+                            Semua tahapan produksi telah selesai.
+                        </p>
+                        <p class="mt-1 text-sm text-emerald-700">
+                            Masukkan jumlah produk yang berhasil dihasilkan. Setelah diproses, stok bahan baku akan dikurangi sesuai kebutuhan dan stok produk akan bertambah.
+                        </p>
+                    </div>
+
+                    <div class="max-w-md">
+                        <label for="result_quantity" class="mb-2 block text-sm font-semibold text-slate-700">
+                            Jumlah Hasil Produksi
+                        </label>
+
+                        <div class="flex items-center gap-3">
+                            <input type="number"
+                                   id="result_quantity"
+                                   name="result_quantity"
+                                   value="{{ old('result_quantity', $productionPlan->result_quantity) }}"
+                                   min="0.01"
+                                   step="0.01"
+                                   required
+                                   class="w-full rounded-xl border-slate-300 text-sm focus:border-blue-500 focus:ring-blue-500"
+                                   placeholder="Masukkan jumlah hasil produksi">
+
+                            <span class="text-sm font-medium text-slate-500">
+                                {{ $product?->unit ?? '' }}
+                            </span>
+                        </div>
+
+                        @error('result_quantity')
+                            <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <button type="submit"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                  d="M5 13l4 4L19 7"/>
+                        </svg>
+                        Selesaikan Produksi dan Proses Stok
+                    </button>
+                </form>
+
+            @else
+                <div class="rounded-xl border border-amber-200 bg-amber-50 p-5">
+                    <p class="font-semibold text-amber-800">
+                        Produksi belum dapat diselesaikan.
+                    </p>
+                    <p class="mt-1 text-sm text-amber-700">
+                        Selesaikan seluruh tahapan produksi terlebih dahulu. Saat ini
+                        {{ $completedStages }} dari {{ $totalStages }} tahapan telah selesai.
+                    </p>
+                </div>
+            @endif
+
+        </div>
     </div>
 
 </div>
-            </h3>
 
-            <p class="text-sm text-slate-500">
-                Monitoring proses produksi dari adonan sampai pengemasan.
-            </p>
-
-        </div>
-
-
-        <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
-
-            {{-- Adonan --}}
-            <div class="border rounded-xl p-4">
-
-                <div class="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center font-bold mb-3">
-                    1
-                </div>
-
-                <h4 class="font-semibold">
-                    Adonan
-                </h4>
-
-                <p class="text-xs text-slate-500 mt-1">
-                    Belum dimulai
-                </p>
-
-            </div>
-
-
-            {{-- Pencetakan --}}
-            <div class="border rounded-xl p-4">
-
-                <div class="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center font-bold mb-3">
-                    2
-                </div>
-
-                <h4 class="font-semibold">
-                    Pencetakan
-                </h4>
-
-                <p class="text-xs text-slate-500 mt-1">
-                    Belum dimulai
-                </p>
-
-            </div>
-
-
-            {{-- Penjemuran --}}
-            <div class="border rounded-xl p-4">
-
-                <div class="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center font-bold mb-3">
-                    3
-                </div>
-
-                <h4 class="font-semibold">
-                    Penjemuran
-                </h4>
-
-                <p class="text-xs text-slate-500 mt-1">
-                    Belum dimulai
-                </p>
-
-            </div>
-
-
-            {{-- Penggorengan --}}
-            <div class="border rounded-xl p-4">
-
-                <div class="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center font-bold mb-3">
-                    4
-                </div>
-
-                <h4 class="font-semibold">
-                    Penggorengan
-                </h4>
-
-                <p class="text-xs text-slate-500 mt-1">
-                    Belum dimulai
-                </p>
-
-            </div>
-
-
-            {{-- Pengemasan --}}
-            <div class="border rounded-xl p-4">
-
-                <div class="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center font-bold mb-3">
-                    5
-                </div>
-
-                <h4 class="font-semibold">
-                    Pengemasan
-                </h4>
-
-                <p class="text-xs text-slate-500 mt-1">
-                    Belum dimulai
-                </p>
-
-            </div>
-
-        </div>
-
-    </div>
-
-</main>
-
-</body>
-</html>
+@endsection

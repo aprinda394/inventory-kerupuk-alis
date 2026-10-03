@@ -1,420 +1,676 @@
-<!DOCTYPE html>
-<html lang="id">
+@extends('layouts.app')
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+@section('title', $rawMaterial->name . ' - Bahan Baku')
 
-    <title>{{ $rawMaterial->name }} | Bahan Baku</title>
+@section('content')
 
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
+<div class="space-y-6">
 
-<body class="bg-slate-100 text-slate-800">
+    {{-- HEADER --}}
+    <div>
 
-    <header class="bg-white border-b border-slate-200">
+        <div class="mb-2 flex items-center gap-2 text-sm text-slate-400">
 
-        <div class="max-w-5xl mx-auto px-6 py-5">
+            <a href="{{ route('dashboard') }}"
+               class="hover:text-blue-600">
+                Inventory
+            </a>
+
+            <span>/</span>
 
             <a href="{{ route('raw-materials.index') }}"
-               class="text-sm text-blue-600 hover:text-blue-700">
-
-                ← Kembali ke Bahan Baku
-
+               class="hover:text-blue-600">
+                Bahan Baku
             </a>
+
+            <span>/</span>
+
+            <span class="text-slate-500">
+                Detail
+            </span>
 
         </div>
 
-    </header>
 
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 
-    <main class="max-w-5xl mx-auto px-6 py-8">
+            <div>
 
-        {{-- DETAIL BAHAN BAKU --}}
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-
-            <div class="bg-blue-600 px-6 py-8 text-white">
-
-                <p class="text-blue-100 text-sm mb-2">
+                <h1 class="text-2xl font-bold text-slate-800">
                     Detail Bahan Baku
-                </p>
-
-                <h1 class="text-3xl font-bold">
-                    {{ $rawMaterial->name }}
                 </h1>
 
-                <p class="mt-2 text-blue-100">
-                    {{ $rawMaterial->code }}
+                <p class="mt-1 text-sm text-slate-500">
+                    Informasi dan riwayat stok bahan baku.
                 </p>
 
             </div>
 
 
-            <div class="p-6">
+            <div class="flex flex-wrap items-center gap-3">
 
-                {{-- INFORMASI BAHAN BAKU --}}
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <a href="{{ route('raw-materials.index') }}"
+                   class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50">
 
-                    <div class="p-5 rounded-xl bg-slate-50">
+                    <svg class="h-4 w-4"
+                         fill="none"
+                         stroke="currentColor"
+                         viewBox="0 0 24 24">
 
-                        <p class="text-sm text-slate-500">
-                            Kode
-                        </p>
+                        <path stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M15 19l-7-7 7-7"/>
 
-                        <p class="text-xl font-bold mt-2">
-                            {{ $rawMaterial->code }}
-                        </p>
+                    </svg>
 
-                    </div>
+                    Kembali
 
-
-                    <div class="p-5 rounded-xl bg-slate-50">
-
-                        <p class="text-sm text-slate-500">
-                            Nama
-                        </p>
-
-                        <p class="text-xl font-bold mt-2">
-                            {{ $rawMaterial->name }}
-                        </p>
-
-                    </div>
+                </a>
 
 
-                    <div class="p-5 rounded-xl bg-slate-50">
+                <a href="{{ route('raw-materials.edit', $rawMaterial) }}"
+                   class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 hover:shadow-md">
 
-                        <p class="text-sm text-slate-500">
-                            Stok Saat Ini
-                        </p>
+                    <svg class="h-4 w-4"
+                         fill="none"
+                         stroke="currentColor"
+                         viewBox="0 0 24 24">
 
-                        <p class="text-2xl font-bold text-blue-600 mt-2">
+                        <path stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5"/>
 
-                            {{ number_format($rawMaterial->stock, 2, ',', '.') }}
+                        <path stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
 
-                            <span class="text-sm text-slate-500">
-                                {{ $rawMaterial->unit }}
-                            </span>
+                    </svg>
 
-                        </p>
+                    Edit Data
 
-                    </div>
+                </a>
+
+            </div>
+
+        </div>
+
+    </div>
 
 
-                    <div class="p-5 rounded-xl bg-slate-50">
+    {{-- DETAIL CARD --}}
+    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 
-                        <p class="text-sm text-slate-500">
-                            Stok Minimum
-                        </p>
+        {{-- BLUE HEADER --}}
+        <div class="bg-blue-600 px-6 py-7 text-white">
 
-                        <p class="text-2xl font-bold text-slate-700 mt-2">
+            <p class="text-sm font-medium text-blue-100">
+                Bahan Baku
+            </p>
 
-                            {{ number_format($rawMaterial->minimum_stock, 2, ',', '.') }}
+            <div class="mt-2 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
 
-                            <span class="text-sm text-slate-500">
-                                {{ $rawMaterial->unit }}
-                            </span>
+                <div>
 
-                        </p>
+                    <h2 class="text-2xl font-bold">
+                        {{ $rawMaterial->name }}
+                    </h2>
 
-                    </div>
+                    <p class="mt-1 text-sm text-blue-100">
+                        Kode: {{ $rawMaterial->code }}
+                    </p>
 
                 </div>
 
 
-                {{-- STATUS STOK --}}
-                <div class="mt-6">
+                <div class="rounded-lg bg-white/10 px-3 py-2 text-sm font-medium">
+                    {{ $rawMaterial->unit }}
+                </div>
 
-                    @if($rawMaterial->stock <= $rawMaterial->minimum_stock)
+            </div>
 
-                        <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-700">
+        </div>
 
-                            <p class="font-semibold">
-                                ⚠ Stok Menipis
+
+        {{-- INFORMATION --}}
+        <div class="p-6">
+
+            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+
+                {{-- KODE --}}
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-5">
+
+                    <p class="text-sm font-medium text-slate-500">
+                        Kode
+                    </p>
+
+                    <p class="mt-2 text-xl font-bold text-slate-800">
+                        {{ $rawMaterial->code }}
+                    </p>
+
+                </div>
+
+
+                {{-- NAMA --}}
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-5">
+
+                    <p class="text-sm font-medium text-slate-500">
+                        Nama
+                    </p>
+
+                    <p class="mt-2 text-xl font-bold text-slate-800">
+                        {{ $rawMaterial->name }}
+                    </p>
+
+                </div>
+
+
+                {{-- STOK --}}
+                <div class="rounded-xl border border-blue-100 bg-blue-50 p-5">
+
+                    <p class="text-sm font-medium text-slate-500">
+                        Stok Saat Ini
+                    </p>
+
+                    <p class="mt-2 text-2xl font-bold text-blue-600">
+
+                        {{ number_format($rawMaterial->stock, 2, ',', '.') }}
+
+                    </p>
+
+                    <p class="mt-1 text-xs font-medium text-slate-500">
+                        {{ $rawMaterial->unit }}
+                    </p>
+
+                </div>
+
+
+                {{-- MINIMUM --}}
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-5">
+
+                    <p class="text-sm font-medium text-slate-500">
+                        Stok Minimum
+                    </p>
+
+                    <p class="mt-2 text-2xl font-bold text-slate-700">
+
+                        {{ number_format($rawMaterial->minimum_stock, 2, ',', '.') }}
+
+                    </p>
+
+                    <p class="mt-1 text-xs font-medium text-slate-500">
+                        {{ $rawMaterial->unit }}
+                    </p>
+
+                </div>
+
+            </div>
+
+
+            {{-- STATUS --}}
+            <div class="mt-6">
+
+                @if($rawMaterial->stock <= $rawMaterial->minimum_stock)
+
+                    <div class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+
+                        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-100">
+
+                            <svg class="h-5 w-5 text-amber-600"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 viewBox="0 0 24 24">
+
+                                <path stroke-linecap="round"
+                                      stroke-linejoin="round"
+                                      stroke-width="2"
+                                      d="M12 9v2m0 4h.01M10.29 3.86l-8.82 15a1 1 0 001.72 1.04L12 4.9l8.81 15a1 1 0 001.72 1.04l-8.82-15a2 2 0 00-3.42 0z"/>
+
+                            </svg>
+
+                        </div>
+
+
+                        <div>
+
+                            <p class="font-semibold text-amber-700">
+                                Stok Menipis
                             </p>
 
-                            <p class="text-sm mt-1">
+                            <p class="mt-1 text-sm text-amber-600">
                                 Stok bahan baku sudah berada pada atau di bawah batas minimum.
                             </p>
 
                         </div>
 
-                    @else
+                    </div>
 
-                        <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700">
+                @else
 
-                            <p class="font-semibold">
-                                ✓ Stok Tersedia
+                    <div class="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+
+                        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-100">
+
+                            <svg class="h-5 w-5 text-emerald-600"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 viewBox="0 0 24 24">
+
+                                <path stroke-linecap="round"
+                                      stroke-linejoin="round"
+                                      stroke-width="2"
+                                      d="M5 13l4 4L19 7"/>
+
+                            </svg>
+
+                        </div>
+
+
+                        <div>
+
+                            <p class="font-semibold text-emerald-700">
+                                Stok Tersedia
                             </p>
 
-                            <p class="text-sm mt-1">
+                            <p class="mt-1 text-sm text-emerald-600">
                                 Jumlah stok masih berada di atas batas minimum.
                             </p>
 
                         </div>
 
-                    @endif
+                    </div>
 
-                </div>
-
-
-                {{-- TOMBOL --}}
-                <div class="flex justify-end gap-3 mt-8">
-
-                    <a href="{{ route('raw-materials.edit', $rawMaterial) }}"
-                       class="px-5 py-3 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700">
-
-                        Edit Data
-
-                    </a>
-
-                </div>
+                @endif
 
             </div>
 
         </div>
 
+    </div>
 
-        {{-- RIWAYAT TRANSAKSI STOK --}}
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm mt-6 overflow-hidden">
 
-            <div class="px-6 py-5 border-b border-slate-200">
+    {{-- RIWAYAT TRANSAKSI --}}
+    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 
-                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        {{-- HEADER --}}
+        <div class="border-b border-slate-200 p-5">
 
-                    <div>
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 
-                        <h2 class="text-xl font-bold text-slate-900">
-                            Riwayat Transaksi Stok
-                        </h2>
+                <div>
 
-                        <p class="text-sm text-slate-500 mt-1">
-                            Daftar transaksi stok untuk bahan baku {{ $rawMaterial->name }}.
-                        </p>
+                    <h2 class="font-semibold text-slate-800">
+                        Riwayat Transaksi Stok
+                    </h2>
 
-                    </div>
-
-                    <a href="{{ route('stock-transactions.create') }}"
-                       class="inline-flex items-center justify-center px-4 py-2.5 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">
-
-                        + Tambah Transaksi
-
-                    </a>
-
-                </div>
-
-            </div>
-
-
-            @if($rawMaterial->stockTransactions->count() > 0)
-
-                <div class="overflow-x-auto">
-
-                    <table class="w-full text-sm">
-
-                        <thead class="bg-slate-50 border-b border-slate-200">
-
-                            <tr>
-
-                                <th class="px-6 py-4 text-left font-semibold text-slate-600">
-                                    No
-                                </th>
-
-                                <th class="px-6 py-4 text-left font-semibold text-slate-600">
-                                    Tanggal
-                                </th>
-
-                                <th class="px-6 py-4 text-left font-semibold text-slate-600">
-                                    Jenis
-                                </th>
-
-                                <th class="px-6 py-4 text-right font-semibold text-slate-600">
-                                    Jumlah
-                                </th>
-
-                                <th class="px-6 py-4 text-left font-semibold text-slate-600">
-                                    Keterangan
-                                </th>
-
-                            </tr>
-
-                        </thead>
-
-
-                        <tbody class="divide-y divide-slate-100">
-
-                            @foreach($rawMaterial->stockTransactions as $transaction)
-
-                                <tr class="hover:bg-slate-50">
-
-                                    <td class="px-6 py-4 text-slate-500">
-                                        {{ $loop->iteration }}
-                                    </td>
-
-
-                                    <td class="px-6 py-4 text-slate-700">
-
-                                        {{ $transaction->transaction_date->format('d/m/Y') }}
-
-                                    </td>
-
-
-                                    <td class="px-6 py-4">
-
-                                        @if($transaction->type === 'in')
-
-                                            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">
-
-                                                Stok Masuk
-
-                                            </span>
-
-                                        @else
-
-                                            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700">
-
-                                                Stok Keluar
-
-                                            </span>
-
-                                        @endif
-
-                                    </td>
-
-
-                                    <td class="px-6 py-4 text-right font-semibold">
-
-                                        @if($transaction->type === 'in')
-
-                                            <span class="text-emerald-600">
-                                                +{{ number_format($transaction->quantity, 2, ',', '.') }}
-                                            </span>
-
-                                        @else
-
-                                            <span class="text-red-600">
-                                                -{{ number_format($transaction->quantity, 2, ',', '.') }}
-                                            </span>
-
-                                        @endif
-
-                                        <span class="text-slate-500 text-xs ml-1">
-                                            {{ $rawMaterial->unit }}
-                                        </span>
-
-                                    </td>
-
-
-                                    <td class="px-6 py-4 text-slate-600">
-
-                                        {{ $transaction->description ?: '-' }}
-
-                                    </td>
-
-                                </tr>
-
-                            @endforeach
-
-                        </tbody>
-
-                    </table>
-
-                </div>
-
-            @else
-
-                <div class="px-6 py-12 text-center">
-
-                    <div class="text-4xl mb-3">
-                        📦
-                    </div>
-
-                    <h3 class="font-semibold text-slate-900">
-                        Belum Ada Transaksi
-                    </h3>
-
-                    <p class="text-sm text-slate-500 mt-1">
-                        Belum terdapat transaksi stok untuk bahan baku ini.
+                    <p class="mt-1 text-xs text-slate-500">
+                        Daftar transaksi stok untuk bahan baku {{ $rawMaterial->name }}.
                     </p>
 
                 </div>
 
-            @endif
 
-        </div>
+                <a href="{{ route('stock-transactions.create') }}"
+                   class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700">
 
+                    <svg class="h-4 w-4"
+                         fill="none"
+                         stroke="currentColor"
+                         viewBox="0 0 24 24">
 
-        {{-- RINGKASAN TRANSAKSI --}}
-        @php
+                        <path stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M12 4v16m8-8H4"/>
 
-            $totalIn = $rawMaterial->stockTransactions
-                ->where('type', 'in')
-                ->sum('quantity');
+                    </svg>
 
-            $totalOut = $rawMaterial->stockTransactions
-                ->where('type', 'out')
-                ->sum('quantity');
+                    Tambah Transaksi
 
-            $totalTransactions = $rawMaterial->stockTransactions->count();
-
-        @endphp
-
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
-
-            <div class="bg-white rounded-xl border border-slate-200 p-5">
-
-                <p class="text-sm text-slate-500">
-                    Total Transaksi
-                </p>
-
-                <p class="text-2xl font-bold text-slate-900 mt-2">
-                    {{ $totalTransactions }}
-                </p>
-
-            </div>
-
-
-            <div class="bg-white rounded-xl border border-slate-200 p-5">
-
-                <p class="text-sm text-slate-500">
-                    Total Stok Masuk
-                </p>
-
-                <p class="text-2xl font-bold text-emerald-600 mt-2">
-
-                    +{{ number_format($totalIn, 2, ',', '.') }}
-
-                    <span class="text-sm text-slate-500">
-                        {{ $rawMaterial->unit }}
-                    </span>
-
-                </p>
-
-            </div>
-
-
-            <div class="bg-white rounded-xl border border-slate-200 p-5">
-
-                <p class="text-sm text-slate-500">
-                    Total Stok Keluar
-                </p>
-
-                <p class="text-2xl font-bold text-red-600 mt-2">
-
-                    -{{ number_format($totalOut, 2, ',', '.') }}
-
-                    <span class="text-sm text-slate-500">
-                        {{ $rawMaterial->unit }}
-                    </span>
-
-                </p>
+                </a>
 
             </div>
 
         </div>
 
-    </main>
 
-</body>
+        {{-- TRANSACTIONS --}}
+        @if($rawMaterial->stockTransactions->count() > 0)
 
-</html>
+            <div class="overflow-x-auto">
+
+                <table class="w-full min-w-[800px]">
+
+                    <thead class="border-b border-slate-200 bg-slate-50">
+
+                        <tr>
+
+                            <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                No
+                            </th>
+
+                            <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                Tanggal
+                            </th>
+
+                            <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                Jenis
+                            </th>
+
+                            <th class="px-6 py-4 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                Jumlah
+                            </th>
+
+                            <th class="px-6 py-4 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                Keterangan
+                            </th>
+
+                        </tr>
+
+                    </thead>
+
+
+                    <tbody class="divide-y divide-slate-100">
+
+                        @foreach($rawMaterial->stockTransactions as $transaction)
+
+                            <tr class="transition hover:bg-slate-50">
+
+                                {{-- NO --}}
+                                <td class="px-6 py-4 text-sm text-slate-500">
+                                    {{ $loop->iteration }}
+                                </td>
+
+
+                                {{-- TANGGAL --}}
+                                <td class="px-6 py-4 text-sm text-slate-700">
+
+                                    {{ $transaction->transaction_date->format('d/m/Y') }}
+
+                                </td>
+
+
+                                {{-- JENIS --}}
+                                <td class="px-6 py-4">
+
+                                    @if($transaction->type === 'in')
+
+                                        <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
+
+                                            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+
+                                            Stok Masuk
+
+                                        </span>
+
+                                    @else
+
+                                        <span class="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700">
+
+                                            <span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>
+
+                                            Stok Keluar
+
+                                        </span>
+
+                                    @endif
+
+                                </td>
+
+
+                                {{-- JUMLAH --}}
+                                <td class="px-6 py-4 text-right">
+
+                                    @if($transaction->type === 'in')
+
+                                        <span class="font-semibold text-emerald-600">
+                                            +{{ number_format($transaction->quantity, 2, ',', '.') }}
+                                        </span>
+
+                                    @else
+
+                                        <span class="font-semibold text-red-600">
+                                            -{{ number_format($transaction->quantity, 2, ',', '.') }}
+                                        </span>
+
+                                    @endif
+
+                                    <span class="ml-1 text-xs text-slate-400">
+                                        {{ $rawMaterial->unit }}
+                                    </span>
+
+                                </td>
+
+
+                                {{-- KETERANGAN --}}
+                                <td class="px-6 py-4 text-sm text-slate-600">
+
+                                    {{ $transaction->description ?: '-' }}
+
+                                </td>
+
+                            </tr>
+
+                        @endforeach
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        @else
+
+            {{-- EMPTY --}}
+            <div class="px-6 py-14 text-center">
+
+                <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100">
+
+                    <svg class="h-8 w-8 text-slate-400"
+                         fill="none"
+                         stroke="currentColor"
+                         viewBox="0 0 24 24">
+
+                        <path stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M20 7l-8-4-8 4m16 0v10l-8 4m8-14l-8 4m0 0L4 7m8 4v10"/>
+
+                    </svg>
+
+                </div>
+
+
+                <h3 class="font-semibold text-slate-800">
+                    Belum Ada Transaksi
+                </h3>
+
+                <p class="mt-1 text-sm text-slate-500">
+                    Belum terdapat transaksi stok untuk bahan baku ini.
+                </p>
+
+
+                <a href="{{ route('stock-transactions.create') }}"
+                   class="mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700">
+
+                    <svg class="h-4 w-4"
+                         fill="none"
+                         stroke="currentColor"
+                         viewBox="0 0 24 24">
+
+                        <path stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M12 4v16m8-8H4"/>
+
+                    </svg>
+
+                    Tambah Transaksi
+
+                </a>
+
+            </div>
+
+        @endif
+
+    </div>
+
+
+    {{-- RINGKASAN TRANSAKSI --}}
+    @php
+
+        $totalIn = $rawMaterial->stockTransactions
+            ->where('type', 'in')
+            ->sum('quantity');
+
+        $totalOut = $rawMaterial->stockTransactions
+            ->where('type', 'out')
+            ->sum('quantity');
+
+        $totalTransactions = $rawMaterial->stockTransactions->count();
+
+    @endphp
+
+
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
+
+        {{-- TOTAL TRANSAKSI --}}
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+
+            <div class="flex items-center justify-between">
+
+                <div>
+
+                    <p class="text-sm font-medium text-slate-500">
+                        Total Transaksi
+                    </p>
+
+                    <p class="mt-2 text-3xl font-bold text-slate-800">
+                        {{ $totalTransactions }}
+                    </p>
+
+                    <p class="mt-1 text-xs text-slate-400">
+                        Seluruh transaksi stok
+                    </p>
+
+                </div>
+
+
+                <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100">
+
+                    <svg class="h-5 w-5 text-slate-600"
+                         fill="none"
+                         stroke="currentColor"
+                         viewBox="0 0 24 24">
+
+                        <path stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/>
+
+                        <path stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M9 5a3 3 0 016 0v1H9V5z"/>
+
+                    </svg>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        {{-- TOTAL MASUK --}}
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+
+            <div class="flex items-center justify-between">
+
+                <div>
+
+                    <p class="text-sm font-medium text-slate-500">
+                        Total Stok Masuk
+                    </p>
+
+                    <p class="mt-2 text-3xl font-bold text-emerald-600">
+                        +{{ number_format($totalIn, 2, ',', '.') }}
+                    </p>
+
+                    <p class="mt-1 text-xs text-slate-400">
+                        {{ $rawMaterial->unit }}
+                    </p>
+
+                </div>
+
+
+                <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50">
+
+                    <svg class="h-5 w-5 text-emerald-600"
+                         fill="none"
+                         stroke="currentColor"
+                         viewBox="0 0 24 24">
+
+                        <path stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M12 4v16m8-8H4"/>
+
+                    </svg>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        {{-- TOTAL KELUAR --}}
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+
+            <div class="flex items-center justify-between">
+
+                <div>
+
+                    <p class="text-sm font-medium text-slate-500">
+                        Total Stok Keluar
+                    </p>
+
+                    <p class="mt-2 text-3xl font-bold text-red-600">
+                        -{{ number_format($totalOut, 2, ',', '.') }}
+                    </p>
+
+                    <p class="mt-1 text-xs text-slate-400">
+                        {{ $rawMaterial->unit }}
+                    </p>
+
+                </div>
+
+
+                <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-red-50">
+
+                    <svg class="h-5 w-5 text-red-600"
+                         fill="none"
+                         stroke="currentColor"
+                         viewBox="0 0 24 24">
+
+                        <path stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M20 12H4"/>
+
+                    </svg>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+@endsection

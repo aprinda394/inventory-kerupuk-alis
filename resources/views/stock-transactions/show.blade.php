@@ -1,153 +1,414 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+@extends('layouts.app')
 
-    <title>Detail Transaksi - Inventory Kerupuk Alis</title>
+@section('title', 'Detail Transaksi Stok')
 
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
+@section('content')
 
-<body class="bg-slate-50 text-slate-800">
+<div class="space-y-6">
 
-<div class="min-h-screen">
+    {{-- HEADER --}}
+    <div>
 
-    <nav class="bg-white border-b border-slate-200">
+        <div class="mb-2 flex items-center gap-2 text-sm text-slate-400">
 
-        <div class="max-w-5xl mx-auto px-6 py-4 flex items-center justify-between">
+            <a href="{{ route('dashboard') }}"
+               class="transition hover:text-blue-600">
+                Inventory
+            </a>
+
+            <span>/</span>
+
+            <a href="{{ route('stock-transactions.index') }}"
+               class="transition hover:text-blue-600">
+                Transaksi Stok
+            </a>
+
+            <span>/</span>
+
+            <span class="text-slate-500">
+                Detail
+            </span>
+
+        </div>
+
+
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 
             <div>
-                <h1 class="text-xl font-bold">
-                    Inventory Kerupuk Alis
+
+                <h1 class="text-2xl font-bold text-slate-800">
+                    Detail Transaksi
                 </h1>
 
-                <p class="text-sm text-slate-500">
-                    Sistem Inventory & Monitoring Produksi
+                <p class="mt-1 text-sm text-slate-500">
+                    Informasi lengkap transaksi stok bahan baku.
                 </p>
+
             </div>
+
 
             <a
                 href="{{ route('stock-transactions.index') }}"
-                class="text-sm font-semibold text-slate-600 hover:text-blue-600"
+                class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
             >
-                ← Kembali
+
+                <svg class="h-5 w-5"
+                     fill="none"
+                     stroke="currentColor"
+                     viewBox="0 0 24 24">
+
+                    <path stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          d="M15 19l-7-7 7-7"/>
+
+                </svg>
+
+                Kembali
+
             </a>
 
         </div>
 
-    </nav>
+    </div>
 
-    <main class="max-w-5xl mx-auto px-6 py-8">
 
-        <div class="mb-8">
+    {{-- DETAIL CARD --}}
+    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 
-            <p class="text-sm text-slate-500 mb-2">
-                Transaksi Stok / Detail
-            </p>
+        {{-- CARD HEADER --}}
+        <div class="border-b border-slate-200 p-6 md:p-8">
 
-            <h2 class="text-2xl font-bold">
-                Detail Transaksi
-            </h2>
+            <div class="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+
+                {{-- BAHAN BAKU --}}
+                <div>
+
+                    <p class="text-sm font-medium text-slate-500">
+                        Bahan Baku
+                    </p>
+
+                    <h2 class="mt-1 text-2xl font-bold text-slate-800">
+
+                        {{ $stockTransaction->rawMaterial->name ?? '-' }}
+
+                    </h2>
+
+                    <p class="mt-1 text-sm text-slate-500">
+
+                        Kode:
+                        <span class="font-semibold text-slate-600">
+                            {{ $stockTransaction->rawMaterial->code ?? '-' }}
+                        </span>
+
+                    </p>
+
+                </div>
+
+
+                {{-- JENIS TRANSAKSI --}}
+                <div>
+
+                    @if($stockTransaction->type === 'in')
+
+                        <span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-700">
+
+                            <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+
+                            STOK MASUK
+
+                        </span>
+
+                    @else
+
+                        <span class="inline-flex items-center gap-2 rounded-full bg-red-50 px-4 py-2.5 text-sm font-bold text-red-700">
+
+                            <span class="h-2 w-2 rounded-full bg-red-500"></span>
+
+                            STOK KELUAR
+
+                        </span>
+
+                    @endif
+
+                </div>
+
+            </div>
 
         </div>
 
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
 
-            <div class="p-6 md:p-8">
+        {{-- INFORMATION --}}
+        <div class="p-6 md:p-8">
 
-                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
+            <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
 
-                    <div>
 
-                        <p class="text-sm text-slate-500">
-                            Bahan Baku
-                        </p>
+                {{-- JUMLAH --}}
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-5">
 
-                        <h3 class="text-2xl font-bold mt-1">
-                            {{ $stockTransaction->rawMaterial->name }}
-                        </h3>
+                    <div class="flex items-start justify-between gap-4">
 
-                        <p class="text-sm text-slate-500 mt-1">
-                            {{ $stockTransaction->rawMaterial->code }}
-                        </p>
+                        <div>
 
-                    </div>
+                            <p class="text-sm font-medium text-slate-500">
+                                Jumlah Transaksi
+                            </p>
 
-                    <div>
 
-                        @if($stockTransaction->type === 'in')
+                            <p class="mt-2 text-3xl font-bold
+                                {{ $stockTransaction->type === 'in'
+                                    ? 'text-emerald-600'
+                                    : 'text-red-600' }}">
 
-                            <span class="inline-flex px-4 py-2 rounded-full bg-green-100 text-green-700 font-bold">
-                                STOK MASUK
-                            </span>
+                                {{ $stockTransaction->type === 'in' ? '+' : '-' }}
 
-                        @else
+                                {{ number_format($stockTransaction->quantity, 2, ',', '.') }}
 
-                            <span class="inline-flex px-4 py-2 rounded-full bg-red-100 text-red-700 font-bold">
-                                STOK KELUAR
-                            </span>
+                            </p>
 
-                        @endif
+
+                            <p class="mt-1 text-sm text-slate-500">
+
+                                {{ $stockTransaction->rawMaterial->unit ?? '-' }}
+
+                            </p>
+
+                        </div>
+
+
+                        <div class="flex h-11 w-11 items-center justify-center rounded-xl
+                            {{ $stockTransaction->type === 'in'
+                                ? 'bg-emerald-100'
+                                : 'bg-red-100' }}">
+
+                            @if($stockTransaction->type === 'in')
+
+                                <svg class="h-5 w-5 text-emerald-600"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     viewBox="0 0 24 24">
+
+                                    <path stroke-linecap="round"
+                                          stroke-linejoin="round"
+                                          stroke-width="2"
+                                          d="M12 4v16m8-8H4"/>
+
+                                </svg>
+
+                            @else
+
+                                <svg class="h-5 w-5 text-red-600"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     viewBox="0 0 24 24">
+
+                                    <path stroke-linecap="round"
+                                          stroke-linejoin="round"
+                                          stroke-width="2"
+                                          d="M20 12H4"/>
+
+                                </svg>
+
+                            @endif
+
+                        </div>
 
                     </div>
 
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 
-                    <div class="p-5 rounded-xl bg-slate-50 border border-slate-200">
+                {{-- TANGGAL --}}
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-5">
 
-                        <p class="text-sm text-slate-500">
-                            Jumlah Transaksi
+                    <div class="flex items-start justify-between gap-4">
+
+                        <div>
+
+                            <p class="text-sm font-medium text-slate-500">
+                                Tanggal Transaksi
+                            </p>
+
+                            <p class="mt-2 text-xl font-bold text-slate-800">
+
+                                {{ $stockTransaction->transaction_date->format('d F Y') }}
+
+                            </p>
+
+                            <p class="mt-1 text-xs text-slate-400">
+                                Tanggal pencatatan transaksi
+                            </p>
+
+                        </div>
+
+
+                        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100">
+
+                            <svg class="h-5 w-5 text-blue-600"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 viewBox="0 0 24 24">
+
+                                <path stroke-linecap="round"
+                                      stroke-linejoin="round"
+                                      stroke-width="2"
+                                      d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+
+                            </svg>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                {{-- STOK SAAT INI --}}
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-5">
+
+                    <div class="flex items-start justify-between gap-4">
+
+                        <div>
+
+                            <p class="text-sm font-medium text-slate-500">
+                                Stok Saat Ini
+                            </p>
+
+                            <p class="mt-2 text-2xl font-bold text-slate-800">
+
+                                {{ number_format($stockTransaction->rawMaterial->stock ?? 0, 2, ',', '.') }}
+
+                            </p>
+
+                            <p class="mt-1 text-sm text-slate-500">
+
+                                {{ $stockTransaction->rawMaterial->unit ?? '-' }}
+
+                            </p>
+
+                        </div>
+
+
+                        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-100">
+
+                            <svg class="h-5 w-5 text-amber-600"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 viewBox="0 0 24 24">
+
+                                <path stroke-linecap="round"
+                                      stroke-linejoin="round"
+                                      stroke-width="2"
+                                      d="M20 7h-9m9 5h-9m9 5h-9M5 7h.01M5 12h.01M5 17h.01"/>
+
+                            </svg>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                {{-- KETERANGAN --}}
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-5">
+
+                    <div class="flex items-start justify-between gap-4">
+
+                        <div>
+
+                            <p class="text-sm font-medium text-slate-500">
+                                Keterangan
+                            </p>
+
+                            <p class="mt-2 text-sm font-medium leading-6 text-slate-700">
+
+                                {{ $stockTransaction->description ?: 'Tidak ada keterangan.' }}
+
+                            </p>
+
+                        </div>
+
+
+                        <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-200">
+
+                            <svg class="h-5 w-5 text-slate-600"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 viewBox="0 0 24 24">
+
+                                <path stroke-linecap="round"
+                                      stroke-linejoin="round"
+                                      stroke-width="2"
+                                      d="M8 10h8M8 14h5m5 7H6a2 2 0 01-2-2V5a2 2 0 012-2h7l5 5v11a2 2 0 01-2 2z"/>
+
+                            </svg>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            {{-- RINGKASAN --}}
+            <div class="mt-6 rounded-xl border border-blue-100 bg-blue-50 p-5">
+
+                <div class="flex items-start gap-3">
+
+                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-100">
+
+                        <svg class="h-5 w-5 text-blue-600"
+                             fill="none"
+                             stroke="currentColor"
+                             viewBox="0 0 24 24">
+
+                            <path stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                  stroke-width="2"
+                                  d="M13 16h-1v-4h-1m1-4h.01M12 20a8 8 0 100-16 8 8 0 000 16z"/>
+
+                        </svg>
+
+                    </div>
+
+
+                    <div>
+
+                        <p class="text-sm font-semibold text-blue-800">
+                            Ringkasan Transaksi
                         </p>
 
-                        <p class="text-3xl font-bold mt-2 {{ $stockTransaction->type === 'in' ? 'text-green-600' : 'text-red-600' }}">
+                        <p class="mt-1 text-sm leading-6 text-blue-700">
 
-                            {{ $stockTransaction->type === 'in' ? '+' : '-' }}
-                            {{ number_format($stockTransaction->quantity, 2, ',', '.') }}
+                            Transaksi ini mencatat
 
-                            <span class="text-base text-slate-500">
-                                {{ $stockTransaction->rawMaterial->unit }}
+                            <span class="font-bold">
+
+                                {{ $stockTransaction->type === 'in' ? 'penambahan' : 'pengurangan' }}
+
                             </span>
 
-                        </p>
+                            stok bahan baku
 
-                    </div>
+                            <span class="font-bold">
 
-                    <div class="p-5 rounded-xl bg-slate-50 border border-slate-200">
+                                {{ $stockTransaction->rawMaterial->name ?? '-' }}
 
-                        <p class="text-sm text-slate-500">
-                            Tanggal Transaksi
-                        </p>
+                            </span>
 
-                        <p class="text-xl font-bold mt-2">
-                            {{ $stockTransaction->transaction_date->format('d F Y') }}
-                        </p>
+                            sebesar
 
-                    </div>
+                            <span class="font-bold">
 
-                    <div class="p-5 rounded-xl bg-slate-50 border border-slate-200">
+                                {{ number_format($stockTransaction->quantity, 2, ',', '.') }}
+                                {{ $stockTransaction->rawMaterial->unit ?? '' }}
 
-                        <p class="text-sm text-slate-500">
-                            Stok Saat Ini
-                        </p>
+                            </span>.
 
-                        <p class="text-xl font-bold mt-2">
-                            {{ number_format($stockTransaction->rawMaterial->stock, 2, ',', '.') }}
-                            {{ $stockTransaction->rawMaterial->unit }}
-                        </p>
-
-                    </div>
-
-                    <div class="p-5 rounded-xl bg-slate-50 border border-slate-200">
-
-                        <p class="text-sm text-slate-500">
-                            Keterangan
-                        </p>
-
-                        <p class="font-medium mt-2">
-                            {{ $stockTransaction->description ?: 'Tidak ada keterangan.' }}
                         </p>
 
                     </div>
@@ -156,33 +417,57 @@
 
             </div>
 
-            <div class="px-6 md:px-8 py-5 bg-slate-50 border-t border-slate-200 flex justify-end">
+        </div>
 
-                <form
-                    action="{{ route('stock-transactions.destroy', $stockTransaction) }}"
-                    method="POST"
-                    onsubmit="return confirm('Yakin ingin menghapus transaksi ini? Stok akan disesuaikan kembali.')"
+
+        {{-- FOOTER ACTION --}}
+        <div class="flex flex-col-reverse gap-3 border-t border-slate-200 bg-slate-50 px-6 py-5 sm:flex-row sm:justify-end md:px-8">
+
+            <a
+                href="{{ route('stock-transactions.index') }}"
+                class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
+            >
+                Kembali
+            </a>
+
+
+            <form
+                action="{{ route('stock-transactions.destroy', $stockTransaction) }}"
+                method="POST"
+                onsubmit="return confirm('Yakin ingin menghapus transaksi ini? Stok bahan baku akan disesuaikan kembali.')"
+            >
+
+                @csrf
+                @method('DELETE')
+
+
+                <button
+                    type="submit"
+                    class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 hover:shadow-md sm:w-auto"
                 >
 
-                    @csrf
-                    @method('DELETE')
+                    <svg class="h-5 w-5"
+                         fill="none"
+                         stroke="currentColor"
+                         viewBox="0 0 24 24">
 
-                    <button
-                        type="submit"
-                        class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold"
-                    >
-                        Hapus Transaksi
-                    </button>
+                        <path stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v-1a2 2 0 00-2-2H6a2 2 0 00-2 2v1m14 0H5m5 4v4m4-4v4"/>
 
-                </form>
+                    </svg>
 
-            </div>
+                    Hapus Transaksi
+
+                </button>
+
+            </form>
 
         </div>
 
-    </main>
+    </div>
 
 </div>
 
-</body>
-</html>
+@endsection

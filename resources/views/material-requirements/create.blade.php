@@ -1,115 +1,123 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tambah Kebutuhan Bahan Baku</title>
+@extends('layouts.app')
 
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
+@section('title', 'Tambah Kebutuhan Bahan Baku')
 
-<body class="bg-slate-100">
+@section('content')
 
-<nav class="bg-slate-900 text-white">
-    <div class="max-w-7xl mx-auto px-6 py-4">
-        <h1 class="text-xl font-bold">
-            Inventory Kerupuk Alis
-        </h1>
-    </div>
-</nav>
+<div class="mx-auto max-w-4xl space-y-6">
 
-<main class="max-w-4xl mx-auto px-6 py-8">
+    {{-- HEADER --}}
+    <div>
+        <div class="mb-2 flex flex-wrap items-center gap-2 text-sm text-slate-400">
+            <a href="{{ route('dashboard') }}" class="transition hover:text-blue-600">
+                Inventory
+            </a>
+            <span>/</span>
+            <a href="{{ route('production-plans.index') }}" class="transition hover:text-blue-600">
+                Produksi
+            </a>
+            <span>/</span>
+            <a href="{{ route('production-plans.show', $productionPlan) }}" class="transition hover:text-blue-600">
+                Detail Produksi
+            </a>
+            <span>/</span>
+            <span class="text-slate-500">Tambah Bahan</span>
+        </div>
 
-    <div class="mb-6">
-
-        <a
-            href="{{ route('production-plans.show', $productionPlan) }}"
-            class="text-sm text-slate-500 hover:text-slate-900"
-        >
-            ← Kembali ke Detail Produksi
-        </a>
-
-        <h2 class="text-2xl font-bold mt-3">
+        <h1 class="text-2xl font-bold text-slate-800">
             Tambah Kebutuhan Bahan Baku
-        </h2>
+        </h1>
 
-        <p class="text-slate-500 mt-1">
-            {{ $productionPlan->production_code }}
-            -
-            {{ $productionPlan->product->name }}
+        <p class="mt-1 text-sm text-slate-500">
+            Tentukan kebutuhan bahan untuk rencana produksi
+            <span class="font-semibold text-slate-700">
+                {{ $productionPlan->production_code }}
+            </span>
+            —
+            {{ $productionPlan->product?->name ?? '-' }}
         </p>
-
     </div>
 
+    {{-- VALIDATION ERRORS --}}
     @if($errors->any())
+        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <p class="font-semibold">Ada data yang belum valid.</p>
 
-        <div class="mb-6 bg-red-100 border border-red-300 text-red-800 rounded-lg p-4">
-
-            <ul class="list-disc pl-5">
-
+            <ul class="mt-2 list-disc space-y-1 pl-5">
                 @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>
                 @endforeach
-
             </ul>
-
         </div>
-
     @endif
 
-    <div class="bg-white rounded-xl shadow-sm border p-6">
+    {{-- FORM --}}
+    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+
+        <div class="border-b border-slate-200 px-6 py-5">
+            <h2 class="text-lg font-bold text-slate-800">
+                Form Kebutuhan Bahan
+            </h2>
+            <p class="mt-1 text-sm text-slate-500">
+                Pilih bahan baku dan masukkan jumlah yang dibutuhkan.
+            </p>
+        </div>
 
         <form
             action="{{ route('material-requirements.store', $productionPlan) }}"
             method="POST"
-            class="space-y-6"
+            class="space-y-6 p-6"
         >
-
             @csrf
 
+            {{-- BAHAN BAKU --}}
             <div>
-
-                <label class="block text-sm font-semibold mb-2">
+                <label for="raw_material_id" class="mb-2 block text-sm font-semibold text-slate-700">
                     Bahan Baku
+                    <span class="text-red-500">*</span>
                 </label>
 
                 <select
+                    id="raw_material_id"
                     name="raw_material_id"
                     required
-                    class="w-full rounded-lg border-slate-300"
+                    class="w-full rounded-xl border-slate-300 text-sm focus:border-blue-500 focus:ring-blue-500"
                 >
-
-                    <option value="">
-                        -- Pilih Bahan Baku --
-                    </option>
+                    <option value="">-- Pilih Bahan Baku --</option>
 
                     @foreach($rawMaterials as $material)
-
                         <option
                             value="{{ $material->id }}"
                             {{ old('raw_material_id') == $material->id ? 'selected' : '' }}
                         >
-                            {{ $material->code }}
-                            -
-                            {{ $material->name }}
+                            {{ $material->code }} - {{ $material->name }}
                             (Stok:
                             {{ number_format($material->stock, 2, ',', '.') }}
                             {{ $material->unit }})
                         </option>
-
                     @endforeach
-
                 </select>
 
+                @error('raw_material_id')
+                    <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                @enderror
+
+                @if($rawMaterials->isEmpty())
+                    <p class="mt-2 text-sm text-amber-600">
+                        Belum ada bahan baku. Tambahkan bahan baku terlebih dahulu melalui menu Bahan Baku.
+                    </p>
+                @endif
             </div>
 
+            {{-- JUMLAH KEBUTUHAN --}}
             <div>
-
-                <label class="block text-sm font-semibold mb-2">
+                <label for="required_quantity" class="mb-2 block text-sm font-semibold text-slate-700">
                     Jumlah Kebutuhan
+                    <span class="text-red-500">*</span>
                 </label>
 
                 <input
+                    id="required_quantity"
                     type="number"
                     name="required_quantity"
                     step="0.01"
@@ -117,39 +125,58 @@
                     value="{{ old('required_quantity') }}"
                     placeholder="Contoh: 25"
                     required
-                    class="w-full rounded-lg border-slate-300"
+                    class="w-full rounded-xl border-slate-300 text-sm focus:border-blue-500 focus:ring-blue-500"
                 >
 
-                <p class="text-xs text-slate-500 mt-2">
-                    Sistem akan otomatis membandingkan kebutuhan
-                    dengan stok bahan baku saat ini.
-                </p>
+                @error('required_quantity')
+                    <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+                @enderror
 
+                <p class="mt-2 text-xs text-slate-500">
+                    Sistem akan membandingkan jumlah kebutuhan dengan stok bahan baku saat ini.
+                </p>
             </div>
 
-            <div class="flex justify-end gap-3 pt-4 border-t">
+            {{-- INFORMASI --}}
+            <div class="rounded-xl border border-blue-200 bg-blue-50 p-4">
+                <div class="flex gap-3">
+                    <svg class="mt-0.5 h-5 w-5 shrink-0 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M12 22a10 10 0 110-20 10 10 0 010 20z"/>
+                    </svg>
+
+                    <div>
+                        <p class="text-sm font-semibold text-blue-800">
+                            Informasi Perhitungan
+                        </p>
+                        <p class="mt-1 text-sm text-blue-700">
+                            Stok tersedia, kekurangan, dan status ketersediaan akan dicatat berdasarkan stok saat kebutuhan bahan disimpan.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            {{-- BUTTON --}}
+            <div class="flex flex-col-reverse gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:justify-end">
 
                 <a
                     href="{{ route('production-plans.show', $productionPlan) }}"
-                    class="px-5 py-3 rounded-lg border hover:bg-slate-50"
+                    class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
                 >
                     Batal
                 </a>
 
                 <button
                     type="submit"
-                    class="px-5 py-3 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-700"
+                    @if($rawMaterials->isEmpty()) disabled @endif
+                    class="inline-flex items-center justify-center rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     Simpan Kebutuhan
                 </button>
 
             </div>
-
         </form>
-
     </div>
 
-</main>
+</div>
 
-</body>
-</html>
+@endsection

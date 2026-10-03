@@ -22,8 +22,23 @@ class Product extends Model
         'stock' => 'decimal:2',
     ];
 
+    /**
+     * Satu produk dapat memiliki banyak rencana produksi.
+     */
     public function productionPlans()
     {
-        return $this->hasMany(ProductionPlan::class);
+        return $this->hasMany(
+            ProductionPlan::class
+        );
+    }
+
+    /**
+     * Satu produk memiliki riwayat transaksi stok.
+     */
+    public function stockTransactions()
+    {
+        return $this->hasMany(
+            ProductStockTransaction::class
+        );
     }
 }

@@ -1,361 +1,604 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+@extends('layouts.app')
 
-    <title>Produk - Inventory Kerupuk Alis</title>
+@section('title', 'Produk')
 
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
+@section('content')
 
-<body class="bg-slate-100 min-h-screen">
+<div class="space-y-6">
 
-    {{-- NAVBAR --}}
-    <nav class="bg-slate-900 text-white shadow">
-        <div class="max-w-7xl mx-auto px-6 py-4">
+    {{-- HEADER --}}
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 
-            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+            <div class="mb-2 flex items-center gap-2 text-sm text-slate-400">
+                <a
+                    href="{{ route('dashboard') }}"
+                    class="transition hover:text-blue-600"
+                >
+                    Inventory
+                </a>
+
+                <span>/</span>
+
+                <span class="text-slate-500">
+                    Produk
+                </span>
+            </div>
+
+            <h1 class="text-2xl font-bold text-slate-800">
+                Data Produk
+            </h1>
+
+            <p class="mt-1 text-sm text-slate-500">
+                Kelola data produk hasil produksi pabrik.
+            </p>
+        </div>
+
+        <a
+            href="{{ route('products.create') }}"
+            class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 hover:shadow-md"
+        >
+            <svg
+                class="h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+            >
+                <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M12 4v16m8-8H4"
+                />
+            </svg>
+
+            Tambah Produk
+        </a>
+
+    </div>
+
+
+    {{-- FLASH SUCCESS --}}
+    @if(session('success'))
+
+        <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+            <div class="flex items-start gap-3">
+
+                <svg
+                    class="mt-0.5 h-5 w-5 shrink-0 text-emerald-600"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M5 13l4 4L19 7"
+                    />
+                </svg>
+
+                <p>
+                    {{ session('success') }}
+                </p>
+
+            </div>
+        </div>
+
+    @endif
+
+
+    {{-- FLASH ERROR --}}
+    @if(session('error'))
+
+        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <div class="flex items-start gap-3">
+
+                <svg
+                    class="mt-0.5 h-5 w-5 shrink-0 text-red-600"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M12 9v4m0 4h.01M10.29 3.86l-7.82 13.5A2 2 0 004.2 20h15.6a2 2 0 001.73-2.64l-7.82-13.5a2 2 0 00-3.42 0z"
+                    />
+                </svg>
+
+                <p>
+                    {{ session('error') }}
+                </p>
+
+            </div>
+        </div>
+
+    @endif
+
+
+    {{-- VALIDATION ERROR --}}
+    @if($errors->any())
+
+        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+
+            <div class="font-semibold">
+                Terdapat kesalahan:
+            </div>
+
+            <ul class="mt-2 list-disc space-y-1 pl-5">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+
+        </div>
+
+    @endif
+
+
+    {{-- STATISTICS --}}
+    <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+
+        {{-- TOTAL PRODUK --}}
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+
+            <div class="flex items-start justify-between gap-4">
 
                 <div>
-                    <h1 class="text-xl font-bold">
-                        Inventory Kerupuk Alis
-                    </h1>
+                    <p class="text-sm font-medium text-slate-500">
+                        Total Produk
+                    </p>
 
-                    <p class="text-xs text-slate-400">
-                        Sistem Inventory & Monitoring Produksi
+                    <p class="mt-2 text-3xl font-bold text-slate-800">
+                        {{ number_format($totalProducts, 0, ',', '.') }}
+                    </p>
+
+                    <p class="mt-1 text-xs text-slate-400">
+                        Jenis produk terdaftar
                     </p>
                 </div>
 
-                <div class="flex flex-wrap gap-2 text-sm">
-
-                    <a href="{{ route('raw-materials.index') }}"
-                       class="px-3 py-2 rounded-lg hover:bg-slate-800">
-                        Bahan Baku
-                    </a>
-
-                    <a href="{{ route('stock-transactions.index') }}"
-                       class="px-3 py-2 rounded-lg hover:bg-slate-800">
-                        Transaksi Stok
-                    </a>
-
-                    <a href="{{ route('products.index') }}"
-                       class="px-3 py-2 rounded-lg bg-slate-700">
-                        Produk
-                    </a>
-
-                    <a href="{{ route('production-plans.index') }}"
-                       class="px-3 py-2 rounded-lg hover:bg-slate-800">
-                        Produksi
-                    </a>
-
+                <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100">
+                    <svg
+                        class="h-5 w-5 text-blue-600"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                    >
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"
+                        />
+                    </svg>
                 </div>
 
             </div>
 
         </div>
-    </nav>
 
 
-    {{-- CONTENT --}}
-    <main class="max-w-7xl mx-auto px-6 py-8">
+        {{-- TOTAL STOK --}}
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
 
-        {{-- HEADER --}}
-        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+            <div class="flex items-start justify-between gap-4">
 
-            <div>
-                <h2 class="text-2xl font-bold text-slate-900">
-                    Data Produk
-                </h2>
+                <div>
+                    <p class="text-sm font-medium text-slate-500">
+                        Total Stok Produk
+                    </p>
 
-                <p class="text-slate-500 mt-1">
-                    Kelola data produk hasil produksi pabrik.
-                </p>
-            </div>
+                    <p class="mt-2 text-3xl font-bold text-emerald-600">
+                        {{ number_format($totalStock, 2, ',', '.') }}
+                    </p>
 
-            <a href="{{ route('products.create') }}"
-               class="inline-flex items-center justify-center px-5 py-3 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700">
-                + Tambah Produk
-            </a>
+                    <p class="mt-1 text-xs text-slate-400">
+                        Akumulasi stok seluruh produk
+                    </p>
+                </div>
 
-        </div>
+                <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100">
+                    <svg
+                        class="h-5 w-5 text-emerald-600"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                    >
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M5 12h14M12 5l7 7-7 7"
+                        />
+                    </svg>
+                </div>
 
-
-        {{-- FLASH SUCCESS --}}
-        @if(session('success'))
-            <div class="mb-6 rounded-lg bg-green-50 border border-green-200 px-4 py-3 text-green-700">
-                {{ session('success') }}
-            </div>
-        @endif
-
-
-        {{-- FLASH ERROR --}}
-        @if(session('error'))
-            <div class="mb-6 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-red-700">
-                {{ session('error') }}
-            </div>
-        @endif
-
-
-        {{-- STATISTICS --}}
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
-
-            <div class="bg-white rounded-xl border shadow-sm p-5">
-                <p class="text-sm text-slate-500">
-                    Total Produk
-                </p>
-
-                <p class="text-3xl font-bold text-slate-900 mt-2">
-                    {{ $totalProducts }}
-                </p>
-
-                <p class="text-xs text-slate-400 mt-1">
-                    Jenis produk terdaftar
-                </p>
-            </div>
-
-
-            <div class="bg-white rounded-xl border shadow-sm p-5">
-                <p class="text-sm text-slate-500">
-                    Total Stok Produk
-                </p>
-
-                <p class="text-3xl font-bold text-slate-900 mt-2">
-                    {{ number_format($totalStock, 2, ',', '.') }}
-                </p>
-
-                <p class="text-xs text-slate-400 mt-1">
-                    Akumulasi stok seluruh produk
-                </p>
             </div>
 
         </div>
 
+    </div>
 
-        {{-- SEARCH --}}
-        <div class="bg-white rounded-xl border shadow-sm p-5 mb-6">
 
-            <form method="GET"
-                  action="{{ route('products.index') }}"
-                  class="flex flex-col md:flex-row gap-3">
+    {{-- SEARCH --}}
+    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+
+        <div class="mb-4">
+            <h2 class="text-base font-bold text-slate-800">
+                Pencarian Produk
+            </h2>
+
+            <p class="mt-1 text-sm text-slate-500">
+                Cari berdasarkan kode, nama, atau satuan produk.
+            </p>
+        </div>
+
+        <form
+            method="GET"
+            action="{{ route('products.index') }}"
+            class="flex flex-col gap-3 sm:flex-row"
+        >
+
+            <div class="relative flex-1">
+
+                <svg
+                    class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M21 21l-4.35-4.35m2.35-5.65a8 8 0 11-16 0 8 8 0 0116 0z"
+                    />
+                </svg>
 
                 <input
                     type="text"
                     name="search"
                     value="{{ $search }}"
                     placeholder="Cari kode, nama, atau satuan produk..."
-                    class="flex-1 rounded-lg border-slate-300 focus:border-blue-500 focus:ring-blue-500"
+                    class="w-full rounded-xl border-slate-300 py-2.5 pl-10 pr-4 text-sm focus:border-blue-500 focus:ring-blue-500"
                 >
 
-                <button
-                    type="submit"
-                    class="px-5 py-2.5 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800"
+            </div>
+
+            <button
+                type="submit"
+                class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+            >
+                <svg
+                    class="h-5 w-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
                 >
-                    Cari
-                </button>
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M21 21l-4.35-4.35m2.35-5.65a8 8 0 11-16 0 8 8 0 0116 0z"
+                    />
+                </svg>
 
-                @if($search)
-                    <a
-                        href="{{ route('products.index') }}"
-                        class="px-5 py-2.5 rounded-lg border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 text-center"
-                    >
-                        Reset
-                    </a>
-                @endif
+                Cari
+            </button>
 
-            </form>
+            @if($search)
+
+                <a
+                    href="{{ route('products.index') }}"
+                    class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
+                >
+                    Reset
+                </a>
+
+            @endif
+
+        </form>
+
+    </div>
+
+
+    {{-- TABLE --}}
+    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+
+        {{-- TABLE HEADER --}}
+        <div class="flex flex-col gap-2 border-b border-slate-200 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
+
+            <div>
+                <h2 class="text-lg font-bold text-slate-800">
+                    Daftar Produk
+                </h2>
+
+                <p class="mt-1 text-sm text-slate-500">
+                    Data produk yang tersedia dalam sistem.
+                </p>
+            </div>
+
+            <div class="text-sm text-slate-400">
+                {{ $products->total() }} data
+            </div>
 
         </div>
 
 
         {{-- TABLE --}}
-        <div class="bg-white rounded-xl border shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
 
-            <div class="px-6 py-5 border-b">
-                <h3 class="font-bold text-lg text-slate-900">
-                    Daftar Produk
-                </h3>
+            <table class="w-full text-sm">
 
-                <p class="text-sm text-slate-500 mt-1">
-                    Data produk yang tersedia dalam sistem.
-                </p>
-            </div>
+                <thead class="border-b border-slate-200 bg-slate-50">
+
+                    <tr>
+
+                        <th class="px-6 py-4 text-left font-semibold text-slate-600">
+                            No
+                        </th>
+
+                        <th class="px-6 py-4 text-left font-semibold text-slate-600">
+                            Kode Produk
+                        </th>
+
+                        <th class="px-6 py-4 text-left font-semibold text-slate-600">
+                            Nama Produk
+                        </th>
+
+                        <th class="px-6 py-4 text-left font-semibold text-slate-600">
+                            Satuan
+                        </th>
+
+                        <th class="px-6 py-4 text-right font-semibold text-slate-600">
+                            Stok
+                        </th>
+
+                        <th class="px-6 py-4 text-center font-semibold text-slate-600">
+                            Aksi
+                        </th>
+
+                    </tr>
+
+                </thead>
 
 
-            <div class="overflow-x-auto">
+                <tbody class="divide-y divide-slate-100">
 
-                <table class="w-full text-sm">
+                    @forelse($products as $index => $product)
 
-                    <thead class="bg-slate-50 border-b">
+                        <tr class="transition hover:bg-slate-50">
 
-                        <tr>
+                            {{-- NO --}}
+                            <td class="whitespace-nowrap px-6 py-4 text-slate-500">
+                                {{ $products->firstItem() + $index }}
+                            </td>
 
-                            <th class="px-6 py-4 text-left font-semibold text-slate-600">
-                                No
-                            </th>
 
-                            <th class="px-6 py-4 text-left font-semibold text-slate-600">
-                                Kode Produk
-                            </th>
+                            {{-- KODE --}}
+                            <td class="whitespace-nowrap px-6 py-4">
 
-                            <th class="px-6 py-4 text-left font-semibold text-slate-600">
-                                Nama Produk
-                            </th>
+                                <span class="inline-flex rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700">
+                                    {{ $product->code }}
+                                </span>
 
-                            <th class="px-6 py-4 text-left font-semibold text-slate-600">
-                                Satuan
-                            </th>
+                            </td>
 
-                            <th class="px-6 py-4 text-right font-semibold text-slate-600">
-                                Stok
-                            </th>
 
-                            <th class="px-6 py-4 text-center font-semibold text-slate-600">
-                                Aksi
-                            </th>
+                            {{-- NAMA --}}
+                            <td class="px-6 py-4">
+
+                                <p class="font-semibold text-slate-800">
+                                    {{ $product->name }}
+                                </p>
+
+                            </td>
+
+
+                            {{-- SATUAN --}}
+                            <td class="whitespace-nowrap px-6 py-4 text-slate-600">
+                                {{ $product->unit }}
+                            </td>
+
+
+                            {{-- STOK --}}
+                            <td class="whitespace-nowrap px-6 py-4 text-right">
+
+                                <span class="font-bold text-slate-800">
+                                    {{ number_format($product->stock, 2, ',', '.') }}
+                                </span>
+
+                                <span class="ml-1 text-slate-400">
+                                    {{ $product->unit }}
+                                </span>
+
+                            </td>
+
+
+                            {{-- AKSI --}}
+                            <td class="px-6 py-4">
+
+                                <div class="flex flex-wrap items-center justify-center gap-2">
+
+                                    {{-- DETAIL --}}
+                                    <a
+                                        href="{{ route('products.show', $product) }}"
+                                        class="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200"
+                                    >
+                                        <svg
+                                            class="h-4 w-4"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            viewBox="0 0 24 24"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                            />
+
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M2.46 12C3.73 7.94 7.52 5 12 5s8.27 2.94 9.54 7c-1.27 4.06-5.06 7-9.54 7s-8.27-2.94-9.54-7z"
+                                            />
+                                        </svg>
+
+                                        Detail
+                                    </a>
+
+
+                                    {{-- EDIT --}}
+                                    <a
+                                        href="{{ route('products.edit', $product) }}"
+                                        class="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
+                                    >
+                                        <svg
+                                            class="h-4 w-4"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            viewBox="0 0 24 24"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5M16.5 3.5a2.121 2.121 0 013 3L12 14l-4 1 1-4 7.5-7.5z"
+                                            />
+                                        </svg>
+
+                                        Edit
+                                    </a>
+
+
+                                    {{-- HAPUS --}}
+                                    <form
+                                        action="{{ route('products.destroy', $product) }}"
+                                        method="POST"
+                                        onsubmit="return confirm('Apakah produk ini benar-benar ingin dihapus?')"
+                                    >
+
+                                        @csrf
+                                        @method('DELETE')
+
+                                        <button
+                                            type="submit"
+                                            class="inline-flex items-center gap-1.5 rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100"
+                                        >
+                                            <svg
+                                                class="h-4 w-4"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                viewBox="0 0 24 24"
+                                            >
+                                                <path
+                                                    stroke-linecap="round"
+                                                    stroke-linejoin="round"
+                                                    stroke-width="2"
+                                                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 0h8m-7 4v6m4-6v6M9 7l1-3h4l1 3"
+                                                />
+                                            </svg>
+
+                                            Hapus
+                                        </button>
+
+                                    </form>
+
+                                </div>
+
+                            </td>
 
                         </tr>
 
-                    </thead>
+                    @empty
 
+                        <tr>
 
-                    <tbody class="divide-y">
+                            <td
+                                colspan="6"
+                                class="px-6 py-14 text-center"
+                            >
 
-                        @forelse($products as $index => $product)
+                                <div class="mx-auto max-w-md">
 
-                            <tr class="hover:bg-slate-50">
+                                    <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100">
 
-                                <td class="px-6 py-4 text-slate-500">
-                                    {{ $products->firstItem() + $index }}
-                                </td>
+                                        <svg
+                                            class="h-7 w-7 text-slate-400"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            viewBox="0 0 24 24"
+                                        >
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M20 13V7a2 2 0 00-2-2h-3l-2-2H9L7 5H4a2 2 0 00-2 2v6m18 0v5a2 2 0 01-2 2H4a2 2 0 01-2-2v-5m18 0H2"
+                                            />
+                                        </svg>
 
-                                <td class="px-6 py-4">
+                                    </div>
 
-                                    <span class="font-semibold text-slate-900">
-                                        {{ $product->code }}
-                                    </span>
-
-                                </td>
-
-                                <td class="px-6 py-4">
-
-                                    <p class="font-medium text-slate-900">
-                                        {{ $product->name }}
+                                    <p class="mt-4 text-lg font-semibold text-slate-700">
+                                        Belum ada data produk
                                     </p>
 
-                                </td>
+                                    <p class="mt-1 text-sm text-slate-500">
+                                        Silakan tambahkan produk terlebih dahulu.
+                                    </p>
 
-                                <td class="px-6 py-4 text-slate-600">
-                                    {{ $product->unit }}
-                                </td>
-
-                                <td class="px-6 py-4 text-right">
-
-                                    <span class="font-semibold text-slate-900">
-                                        {{ number_format($product->stock, 2, ',', '.') }}
-                                    </span>
-
-                                    <span class="text-slate-500">
-                                        {{ $product->unit }}
-                                    </span>
-
-                                </td>
-
-                                <td class="px-6 py-4">
-
-                                    <div class="flex items-center justify-center gap-2">
-
-                                        <a
-                                            href="{{ route('products.show', $product) }}"
-                                            class="px-3 py-2 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200"
+                                    <a
+                                        href="{{ route('products.create') }}"
+                                        class="mt-5 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+                                    >
+                                        <svg
+                                            class="h-5 w-5"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            viewBox="0 0 24 24"
                                         >
-                                            Detail
-                                        </a>
+                                            <path
+                                                stroke-linecap="round"
+                                                stroke-linejoin="round"
+                                                stroke-width="2"
+                                                d="M12 4v16m8-8H4"
+                                            />
+                                        </svg>
 
-                                        <a
-                                            href="{{ route('products.edit', $product) }}"
-                                            class="px-3 py-2 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100"
-                                        >
-                                            Edit
-                                        </a>
+                                        Tambah Produk
+                                    </a>
 
-                                        <form
-                                            action="{{ route('products.destroy', $product) }}"
-                                            method="POST"
-                                            onsubmit="return confirm('Apakah produk ini benar-benar ingin dihapus?')"
-                                        >
+                                </div>
 
-                                            @csrf
-                                            @method('DELETE')
+                            </td>
 
-                                            <button
-                                                type="submit"
-                                                class="px-3 py-2 rounded-lg bg-red-50 text-red-700 hover:bg-red-100"
-                                            >
-                                                Hapus
-                                            </button>
+                        </tr>
 
-                                        </form>
+                    @endforelse
 
-                                    </div>
+                </tbody>
 
-                                </td>
-
-                            </tr>
-
-                        @empty
-
-                            <tr>
-
-                                <td
-                                    colspan="6"
-                                    class="px-6 py-12 text-center"
-                                >
-
-                                    <div class="text-slate-400">
-
-                                        <p class="text-lg font-semibold">
-                                            Belum ada data produk
-                                        </p>
-
-                                        <p class="text-sm mt-1">
-                                            Silakan tambahkan produk terlebih dahulu.
-                                        </p>
-
-                                        <a
-                                            href="{{ route('products.create') }}"
-                                            class="inline-block mt-4 px-5 py-2.5 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700"
-                                        >
-                                            + Tambah Produk
-                                        </a>
-
-                                    </div>
-
-                                </td>
-
-                            </tr>
-
-                        @endforelse
-
-                    </tbody>
-
-                </table>
-
-            </div>
-
-
-            {{-- PAGINATION --}}
-            @if($products->hasPages())
-
-                <div class="px-6 py-4 border-t">
-                    {{ $products->links() }}
-                </div>
-
-            @endif
+            </table>
 
         </div>
 
-    </main>
 
-</body>
-</html>
+        {{-- PAGINATION --}}
+        @if($products->hasPages())
+
+            <div class="border-t border-slate-200 px-6 py-4">
+                {{ $products->links() }}
+            </div>
+
+        @endif
+
+    </div>
+
+</div>
+
+@endsection

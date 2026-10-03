@@ -25,12 +25,35 @@ class ProductionStage extends Model
         'end_time' => 'datetime',
     ];
 
+    /**
+     * Tahapan merupakan bagian dari satu produksi.
+     */
     public function productionPlan()
     {
-        return $this->belongsTo(ProductionPlan::class);
+        return $this->belongsTo(
+            ProductionPlan::class
+        );
     }
 
-    public function getStageLabelAttribute()
+    /**
+     * Urutan tahapan produksi.
+     */
+    public function getStageOrderAttribute(): int
+    {
+        return match ($this->stage) {
+            'adonan' => 1,
+            'pencetakan' => 2,
+            'penjemuran' => 3,
+            'penggorengan' => 4,
+            'pengemasan' => 5,
+            default => 0,
+        };
+    }
+
+    /**
+     * Nama tahapan dalam Bahasa Indonesia.
+     */
+    public function getStageLabelAttribute(): string
     {
         return match ($this->stage) {
             'adonan' => 'Adonan',
@@ -42,7 +65,10 @@ class ProductionStage extends Model
         };
     }
 
-    public function getStatusLabelAttribute()
+    /**
+     * Nama status dalam Bahasa Indonesia.
+     */
+    public function getStatusLabelAttribute(): string
     {
         return match ($this->status) {
             'not_started' => 'Belum Dimulai',

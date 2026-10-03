@@ -13,6 +13,7 @@ class StockTransaction extends Model
 
     protected $fillable = [
         'raw_material_id',
+        'user_id',
         'type',
         'quantity',
         'description',
@@ -24,8 +25,23 @@ class StockTransaction extends Model
         'transaction_date' => 'date',
     ];
 
+    /**
+     * Transaksi berkaitan dengan satu bahan baku.
+     */
     public function rawMaterial()
     {
-        return $this->belongsTo(RawMaterial::class);
+        return $this->belongsTo(
+            RawMaterial::class
+        );
+    }
+
+    /**
+     * Transaksi dilakukan oleh satu user.
+     */
+    public function user()
+    {
+        return $this->belongsTo(
+            User::class
+        );
     }
 }

@@ -24,17 +24,31 @@ class RawMaterial extends Model
         'minimum_stock' => 'decimal:2',
     ];
 
+    /**
+     * Satu bahan baku memiliki banyak transaksi stok.
+     */
     public function stockTransactions()
     {
-        return $this->hasMany(StockTransaction::class);
+        return $this->hasMany(
+            StockTransaction::class
+        );
     }
 
+    /**
+     * Satu bahan baku dapat digunakan
+     * pada banyak kebutuhan produksi.
+     */
     public function materialRequirements()
     {
-        return $this->hasMany(MaterialRequirement::class);
+        return $this->hasMany(
+            MaterialRequirement::class
+        );
     }
 
-    public function isLowStock()
+    /**
+     * Mengecek stok minimum.
+     */
+    public function isLowStock(): bool
     {
         return $this->stock <= $this->minimum_stock;
     }

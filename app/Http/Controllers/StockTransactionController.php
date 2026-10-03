@@ -17,7 +17,10 @@ class StockTransactionController extends Controller
         $search = $request->search;
         $type = $request->type;
 
-        $transactions = StockTransaction::with('rawMaterial')
+        $transactions = StockTransaction::with([
+            'rawMaterial',
+            'user',
+        ])
             ->when($search, function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
                     $q->whereHas('rawMaterial', function ($materialQuery) use ($search) {
@@ -136,7 +139,6 @@ class StockTransactionController extends Controller
                 'Tanggal transaksi tidak valid.',
         ]);
 
-
         try {
 
             DB::transaction(function () use ($validated) {
@@ -188,6 +190,9 @@ class StockTransactionController extends Controller
                 StockTransaction::create([
                     'raw_material_id' =>
                         $validated['raw_material_id'],
+
+                    'user_id' =>
+                        auth()->id(),
 
                     'type' =>
                         $validated['type'],
@@ -259,7 +264,10 @@ class StockTransactionController extends Controller
      */
     public function show(StockTransaction $stockTransaction)
     {
-        $stockTransaction->load('rawMaterial');
+        $stockTransaction->load([
+            'rawMaterial',
+            'user',
+        ]);
 
         return view(
             'stock-transactions.show',

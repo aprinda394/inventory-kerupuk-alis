@@ -2,6 +2,9 @@
 
 use Illuminate\Support\Facades\Route;
 
+use App\Http\Controllers\LoginController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\RawMaterialController;
 use App\Http\Controllers\StockTransactionController;
 use App\Http\Controllers\ProductController;
@@ -9,101 +12,166 @@ use App\Http\Controllers\ProductionPlanController;
 use App\Http\Controllers\MaterialRequirementController;
 use App\Http\Controllers\ProductionStageController;
 
-
 /*
 |--------------------------------------------------------------------------
-| Dashboard / Halaman Awal
+| AUTHENTICATION
 |--------------------------------------------------------------------------
 */
 
-Route::get('/', function () {
-    return redirect()->route('raw-materials.index');
+/*
+|--------------------------------------------------------------------------
+| LOGIN
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware('guest')->group(function () {
+
+    Route::get('/login', [LoginController::class, 'showLogin'])
+        ->name('login');
+
+    Route::post('/login', [LoginController::class, 'login'])
+        ->name('login.process');
 });
 
-
 /*
 |--------------------------------------------------------------------------
-| Bahan Baku
+| LOGOUT
 |--------------------------------------------------------------------------
 */
 
-Route::resource(
-    'raw-materials',
-    RawMaterialController::class
-);
-
+Route::post('/logout', [LoginController::class, 'logout'])
+    ->middleware('auth')
+    ->name('logout');
 
 /*
 |--------------------------------------------------------------------------
-| Transaksi Stok
+| ADMIN AREA
 |--------------------------------------------------------------------------
+|
+| Semua halaman aplikasi membutuhkan:
+| 1. User sudah login
+| 2. User merupakan administrator
+|
 */
 
-Route::resource(
-    'stock-transactions',
-    StockTransactionController::class
-)->only([
-    'index',
-    'create',
-    'store',
-    'show',
-    'destroy',
-]);
+Route::middleware(['auth', 'admin'])->group(function () {
 
+    /*
+    |--------------------------------------------------------------------------
+    | DASHBOARD
+    |--------------------------------------------------------------------------
+    */
 
-/*
-|--------------------------------------------------------------------------
-| Produk
-|--------------------------------------------------------------------------
-*/
+    Route::get('/', function () {
+        return redirect()->route('dashboard');
+    });
 
-Route::resource(
-    'products',
-    ProductController::class
-);
+    Route::get('/dashboard', [DashboardController::class, 'index'])
+        ->name('dashboard');
 
+    /*
+    |--------------------------------------------------------------------------
+    | PROFILE
+    |--------------------------------------------------------------------------
+    */
 
-/*
-|--------------------------------------------------------------------------
-| Perencanaan Produksi
-|--------------------------------------------------------------------------
-*/
+    Route::get('/profile', [ProfileController::class, 'edit'])
+        ->name('profile.edit');
 
-Route::resource(
-    'production-plans',
-    ProductionPlanController::class
-);
+    Route::put('/profile', [ProfileController::class, 'update'])
+        ->name('profile.update');
 
+    /*
+    |--------------------------------------------------------------------------
+    | BAHAN BAKU
+    |--------------------------------------------------------------------------
+    */
 
-/*
-|--------------------------------------------------------------------------
-| Kebutuhan Bahan Baku
-|--------------------------------------------------------------------------
-*/
+    Route::resource(
+        'raw-materials',
+        RawMaterialController::class
+    );
 
-Route::get(
-    'production-plans/{productionPlan}/material-requirements/create',
-    [MaterialRequirementController::class, 'create']
-)->name('material-requirements.create');
+    /*
+    |--------------------------------------------------------------------------
+    | TRANSAKSI STOK
+    |--------------------------------------------------------------------------
+    */
 
-Route::post(
-    'production-plans/{productionPlan}/material-requirements',
-    [MaterialRequirementController::class, 'store']
-)->name('material-requirements.store');
+    Route::resource(
+        'stock-transactions',
+        StockTransactionController::class
+    )->only([
+        'index',
+        'create',
+        'store',
+        'show',
+        'destroy',
+    ]);
 
-Route::delete(
-    'material-requirements/{materialRequirement}',
-    [MaterialRequirementController::class, 'destroy']
-)->name('material-requirements.destroy');
+    /*
+    |--------------------------------------------------------------------------
+    | PRODUK
+    |--------------------------------------------------------------------------
+    */
 
+    Route::resource(
+        'products',
+        ProductController::class
+    );
 
-/*
-|--------------------------------------------------------------------------
-| Monitoring Tahapan Produksi
-|--------------------------------------------------------------------------
-*/
+    /*
+    |--------------------------------------------------------------------------
+    | RENCANA PRODUKSI
+    |--------------------------------------------------------------------------
+    */
 
-Route::patch(
-    'production-stages/{productionStage}',
-    [ProductionStageController::class, 'update']
-)->name('production-stages.update');
+    Route::resource(
+        'production-plans',
+        ProductionPlanController::class
+    );
+
+    /*
+    |--------------------------------------------------------------------------
+    | PENYELESAIAN PRODUKSI
+    |--------------------------------------------------------------------------
+    */
+
+    Route::patch(
+        '/production-plans/{productionPlan}/complete',
+        [ProductionPlanController::class, 'complete']
+    )->name('production-plans.complete');
+
+    /*
+    |--------------------------------------------------------------------------
+    | KEBUTUHAN BAHAN BAKU
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get(
+        '/production-plans/{productionPlan}/material-requirements/create',
+        [MaterialRequirementController::class, 'create']
+    )->name('material-requirements.create');
+
+    Route::post(
+        '/production-plans/{productionPlan}/material-requirements',
+        [MaterialRequirementController::class, 'store']
+    )->name('material-requirements.store');
+
+    Route::delete(
+        '/material-requirements/{materialRequirement}',
+        [MaterialRequirementController::class, 'destroy']
+    )->name('material-requirements.destroy');
+
+    /*
+    |--------------------------------------------------------------------------
+    | TAHAPAN PRODUKSI
+    |--------------------------------------------------------------------------
+    */
+
+    Route::patch(
+        '/production-stages/{productionStage}',
+        [ProductionStageController::class, 'update']
+    )->name('production-stages.update');
+
+});

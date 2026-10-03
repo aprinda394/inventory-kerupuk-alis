@@ -26,6 +26,9 @@ class MaterialRequirement extends Model
         'shortage' => 'decimal:2',
     ];
 
+    /**
+     * Kebutuhan bahan merupakan bagian dari satu produksi.
+     */
     public function productionPlan()
     {
         return $this->belongsTo(
@@ -33,15 +36,13 @@ class MaterialRequirement extends Model
         );
     }
 
+    /**
+     * Kebutuhan menggunakan satu bahan baku.
+     */
     public function rawMaterial()
     {
         return $this->belongsTo(
             RawMaterial::class
         );
-    }
-
-    public function materialRequirements()
-    {
-        return $this->hasMany(MaterialRequirement::class);
     }
 }

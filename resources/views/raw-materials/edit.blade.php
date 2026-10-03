@@ -1,38 +1,164 @@
-<!DOCTYPE html>
-<html lang="id">
+@extends('layouts.app')
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+@section('title', 'Edit Bahan Baku')
 
-    <title>Edit Bahan Baku | Inventory Kerupuk Alis</title>
+@section('content')
 
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
+<div class="mx-auto max-w-4xl">
 
-<body class="bg-slate-100 text-slate-800">
+    {{-- HEADER --}}
+    <div class="mb-6">
 
-    <header class="bg-white border-b border-slate-200">
+        <div class="mb-2 flex items-center gap-2 text-sm text-slate-400">
 
-        <div class="max-w-4xl mx-auto px-6 py-5">
+            <a href="{{ route('dashboard') }}"
+               class="hover:text-blue-600">
+                Inventory
+            </a>
 
-            <div class="flex items-center gap-4">
+            <span>/</span>
 
-                <a href="{{ route('raw-materials.index') }}"
-                   class="p-2 rounded-lg hover:bg-slate-100">
+            <a href="{{ route('raw-materials.index') }}"
+               class="hover:text-blue-600">
+                Bahan Baku
+            </a>
 
-                    ←
+            <span>/</span>
 
-                </a>
+            <span class="text-slate-500">
+                Edit
+            </span>
+
+        </div>
+
+
+        <div class="flex items-start gap-3">
+
+            <a href="{{ route('raw-materials.index') }}"
+               class="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:bg-slate-50 hover:text-slate-700"
+               title="Kembali">
+
+                <svg class="h-5 w-5"
+                     fill="none"
+                     stroke="currentColor"
+                     viewBox="0 0 24 24">
+
+                    <path stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          d="M15 19l-7-7 7-7"/>
+
+                </svg>
+
+            </a>
+
+
+            <div>
+
+                <h1 class="text-2xl font-bold text-slate-800">
+                    Edit Bahan Baku
+                </h1>
+
+                <p class="mt-1 text-sm text-slate-500">
+                    Perbarui informasi bahan baku yang tersimpan dalam sistem.
+                </p>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    {{-- ERROR VALIDATION --}}
+    @if($errors->any())
+
+        <div class="mb-6 rounded-2xl border border-red-200 bg-red-50 p-5">
+
+            <div class="flex items-start gap-3">
+
+                <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-100">
+
+                    <svg class="h-5 w-5 text-red-600"
+                         fill="none"
+                         stroke="currentColor"
+                         viewBox="0 0 24 24">
+
+                        <path stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+
+                    </svg>
+
+                </div>
+
 
                 <div>
 
-                    <h1 class="text-xl font-bold">
-                        Edit Bahan Baku
-                    </h1>
+                    <p class="font-semibold text-red-700">
+                        Terdapat kesalahan pada data.
+                    </p>
 
-                    <p class="text-sm text-slate-500">
-                        Perbarui informasi bahan baku.
+                    <ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-red-600">
+
+                        @foreach($errors->all() as $error)
+
+                            <li>
+                                {{ $error }}
+                            </li>
+
+                        @endforeach
+
+                    </ul>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    @endif
+
+
+    {{-- FORM CARD --}}
+    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+
+        {{-- CARD HEADER --}}
+        <div class="border-b border-slate-200 px-6 py-5">
+
+            <div class="flex items-center gap-3">
+
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50">
+
+                    <svg class="h-5 w-5 text-blue-600"
+                         fill="none"
+                         stroke="currentColor"
+                         viewBox="0 0 24 24">
+
+                        <path stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5"/>
+
+                        <path stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
+
+                    </svg>
+
+                </div>
+
+
+                <div>
+
+                    <h2 class="font-semibold text-slate-800">
+                        Informasi Bahan Baku
+                    </h2>
+
+                    <p class="mt-1 text-xs text-slate-500">
+                        Perbarui informasi bahan baku sesuai kondisi inventory saat ini.
                     </p>
 
                 </div>
@@ -41,166 +167,309 @@
 
         </div>
 
-    </header>
+
+        {{-- FORM --}}
+        <form action="{{ route('raw-materials.update', $rawMaterial) }}"
+              method="POST"
+              class="p-6">
+
+            @csrf
+            @method('PUT')
 
 
-    <main class="max-w-4xl mx-auto px-6 py-8">
+            <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
 
-        @if($errors->any())
+                {{-- KODE --}}
+                <div>
 
-            <div class="mb-6 bg-red-50 border border-red-200 rounded-xl p-4">
+                    <label for="code"
+                           class="mb-2 block text-sm font-semibold text-slate-700">
 
-                <ul class="list-disc ml-5 text-sm text-red-600">
+                        Kode Bahan Baku
+                        <span class="text-red-500">*</span>
 
-                    @foreach($errors->all() as $error)
+                    </label>
 
-                        <li>{{ $error }}</li>
 
-                    @endforeach
+                    <input
+                        type="text"
+                        id="code"
+                        name="code"
+                        value="{{ old('code', $rawMaterial->code) }}"
+                        maxlength="50"
+                        required
+                        class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                    >
 
-                </ul>
+
+                    @error('code')
+
+                        <p class="mt-2 text-xs text-red-600">
+                            {{ $message }}
+                        </p>
+
+                    @enderror
+
+                </div>
+
+
+                {{-- NAMA --}}
+                <div>
+
+                    <label for="name"
+                           class="mb-2 block text-sm font-semibold text-slate-700">
+
+                        Nama Bahan Baku
+                        <span class="text-red-500">*</span>
+
+                    </label>
+
+
+                    <input
+                        type="text"
+                        id="name"
+                        name="name"
+                        value="{{ old('name', $rawMaterial->name) }}"
+                        maxlength="150"
+                        required
+                        class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                    >
+
+
+                    @error('name')
+
+                        <p class="mt-2 text-xs text-red-600">
+                            {{ $message }}
+                        </p>
+
+                    @enderror
+
+                </div>
+
+
+                {{-- SATUAN --}}
+                <div>
+
+                    <label for="unit"
+                           class="mb-2 block text-sm font-semibold text-slate-700">
+
+                        Satuan
+                        <span class="text-red-500">*</span>
+
+                    </label>
+
+
+                    <select
+                        id="unit"
+                        name="unit"
+                        required
+                        class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                    >
+
+                        <option value="Kg"
+                            {{ old('unit', $rawMaterial->unit) === 'Kg' ? 'selected' : '' }}>
+                            Kg
+                        </option>
+
+                        <option value="Gram"
+                            {{ old('unit', $rawMaterial->unit) === 'Gram' ? 'selected' : '' }}>
+                            Gram
+                        </option>
+
+                        <option value="Liter"
+                            {{ old('unit', $rawMaterial->unit) === 'Liter' ? 'selected' : '' }}>
+                            Liter
+                        </option>
+
+                        <option value="Pcs"
+                            {{ old('unit', $rawMaterial->unit) === 'Pcs' ? 'selected' : '' }}>
+                            Pcs
+                        </option>
+
+                        <option value="Karung"
+                            {{ old('unit', $rawMaterial->unit) === 'Karung' ? 'selected' : '' }}>
+                            Karung
+                        </option>
+
+                    </select>
+
+
+                    @error('unit')
+
+                        <p class="mt-2 text-xs text-red-600">
+                            {{ $message }}
+                        </p>
+
+                    @enderror
+
+                </div>
+
+
+                {{-- STOK --}}
+                <div>
+
+                    <label for="stock"
+                           class="mb-2 block text-sm font-semibold text-slate-700">
+
+                        Stok
+                        <span class="text-red-500">*</span>
+
+                    </label>
+
+
+                    <input
+                        type="number"
+                        id="stock"
+                        name="stock"
+                        value="{{ old('stock', $rawMaterial->stock) }}"
+                        min="0"
+                        step="0.01"
+                        required
+                        class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                    >
+
+
+                    <p class="mt-2 text-xs text-slate-400">
+                        Perbarui jumlah stok sesuai kondisi aktual bahan baku.
+                    </p>
+
+
+                    @error('stock')
+
+                        <p class="mt-2 text-xs text-red-600">
+                            {{ $message }}
+                        </p>
+
+                    @enderror
+
+                </div>
+
+
+                {{-- STOK MINIMUM --}}
+                <div>
+
+                    <label for="minimum_stock"
+                           class="mb-2 block text-sm font-semibold text-slate-700">
+
+                        Stok Minimum
+                        <span class="text-red-500">*</span>
+
+                    </label>
+
+
+                    <input
+                        type="number"
+                        id="minimum_stock"
+                        name="minimum_stock"
+                        value="{{ old('minimum_stock', $rawMaterial->minimum_stock) }}"
+                        min="0"
+                        step="0.01"
+                        required
+                        class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                    >
+
+
+                    <p class="mt-2 text-xs text-slate-400">
+                        Status akan menjadi "Stok Menipis" apabila stok berada di bawah atau sama dengan nilai minimum.
+                    </p>
+
+
+                    @error('minimum_stock')
+
+                        <p class="mt-2 text-xs text-red-600">
+                            {{ $message }}
+                        </p>
+
+                    @enderror
+
+                </div>
 
             </div>
 
-        @endif
 
+            {{-- CURRENT DATA INFO --}}
+            <div class="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
 
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm">
+                <div class="flex items-start gap-3">
 
-            <form action="{{ route('raw-materials.update', $rawMaterial) }}"
-                  method="POST"
-                  class="p-6">
+                    <svg class="mt-0.5 h-5 w-5 shrink-0 text-slate-500"
+                         fill="none"
+                         stroke="currentColor"
+                         viewBox="0 0 24 24">
 
-                @csrf
-                @method('PUT')
+                        <path stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M13 16h-1v-4h-1m1-4h.01M12 21a9 9 0 100-18 9 9 0 000-18z"/>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-
-                    <div>
-
-                        <label class="block text-sm font-semibold mb-2">
-                            Kode Bahan Baku
-                        </label>
-
-                        <input type="text"
-                               name="code"
-                               value="{{ old('code', $rawMaterial->code) }}"
-                               required
-                               class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
-
-                    </div>
+                    </svg>
 
 
                     <div>
 
-                        <label class="block text-sm font-semibold mb-2">
-                            Nama Bahan Baku
-                        </label>
+                        <p class="text-sm font-semibold text-slate-700">
+                            Data Bahan Baku
+                        </p>
 
-                        <input type="text"
-                               name="name"
-                               value="{{ old('name', $rawMaterial->name) }}"
-                               required
-                               class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <p class="mt-1 text-xs leading-5 text-slate-500">
 
-                    </div>
+                            Kamu sedang mengubah data
 
+                            <span class="font-semibold text-slate-700">
+                                {{ $rawMaterial->name }}
+                            </span>
 
-                    <div>
+                            dengan kode
 
-                        <label class="block text-sm font-semibold mb-2">
-                            Satuan
-                        </label>
+                            <span class="font-semibold text-slate-700">
+                                {{ $rawMaterial->code }}
+                            </span>.
 
-                        <select name="unit"
-                                required
-                                class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
-
-                            <option value="Kg" {{ $rawMaterial->unit == 'Kg' ? 'selected' : '' }}>
-                                Kg
-                            </option>
-
-                            <option value="Gram" {{ $rawMaterial->unit == 'Gram' ? 'selected' : '' }}>
-                                Gram
-                            </option>
-
-                            <option value="Liter" {{ $rawMaterial->unit == 'Liter' ? 'selected' : '' }}>
-                                Liter
-                            </option>
-
-                            <option value="Pcs" {{ $rawMaterial->unit == 'Pcs' ? 'selected' : '' }}>
-                                Pcs
-                            </option>
-
-                            <option value="Karung" {{ $rawMaterial->unit == 'Karung' ? 'selected' : '' }}>
-                                Karung
-                            </option>
-
-                        </select>
-
-                    </div>
-
-
-                    <div>
-
-                        <label class="block text-sm font-semibold mb-2">
-                            Stok
-                        </label>
-
-                        <input type="number"
-                               name="stock"
-                               value="{{ old('stock', $rawMaterial->stock) }}"
-                               min="0"
-                               step="0.01"
-                               required
-                               class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
-
-                    </div>
-
-
-                    <div class="md:col-span-2">
-
-                        <label class="block text-sm font-semibold mb-2">
-                            Stok Minimum
-                        </label>
-
-                        <input type="number"
-                               name="minimum_stock"
-                               value="{{ old('minimum_stock', $rawMaterial->minimum_stock) }}"
-                               min="0"
-                               step="0.01"
-                               required
-                               class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </p>
 
                     </div>
 
                 </div>
 
+            </div>
 
-                <div class="flex justify-end gap-3 mt-8 pt-6 border-t border-slate-200">
 
-                    <a href="{{ route('raw-materials.index') }}"
-                       class="px-5 py-3 rounded-xl border border-slate-200 text-sm font-semibold hover:bg-slate-50">
+            {{-- ACTION --}}
+            <div class="mt-8 flex flex-col-reverse gap-3 border-t border-slate-200 pt-6 sm:flex-row sm:justify-end">
 
-                        Batal
+                <a href="{{ route('raw-materials.index') }}"
+                   class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-800">
 
-                    </a>
+                    Batal
 
-                    <button type="submit"
-                            class="px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold">
+                </a>
 
-                        Simpan Perubahan
 
-                    </button>
+                <button type="submit"
+                        class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 hover:shadow-md">
 
-                </div>
+                    <svg class="h-5 w-5"
+                         fill="none"
+                         stroke="currentColor"
+                         viewBox="0 0 24 24">
 
-            </form>
+                        <path stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              d="M5 13l4 4L19 7"/>
 
-        </div>
+                    </svg>
 
-    </main>
+                    Simpan Perubahan
 
-</body>
+                </button>
 
-</html>
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+@endsection

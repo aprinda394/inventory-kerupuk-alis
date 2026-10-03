@@ -21,6 +21,21 @@ class ProductionStageController extends Controller
             'notes.max' => 'Catatan maksimal 1000 karakter.',
         ]);
 
+        $productionPlan = $productionStage->productionPlan;
+
+        // Cegah perubahan tahapan jika hasil produksi sudah diselesaikan.
+        if ($productionPlan->status === 'completed') {
+            return redirect()
+                ->route(
+                    'production-plans.show',
+                    $productionStage->production_plan_id
+                )
+                ->with(
+                    'error',
+                    'Tahapan tidak dapat diubah karena produksi sudah diselesaikan.'
+                );
+        }
+
         DB::transaction(function () use (
             $productionStage,
             $validated
@@ -88,9 +103,10 @@ class ProductionStageController extends Controller
             ->where('status', 'in_progress')
             ->count();
 
+        // Semua tahapan selesai, tetapi hasil aktual belum dicatat.
         if ($completed === $stages->count()) {
             $productionPlan->update([
-                'status' => 'completed',
+                'status' => 'monitoring_completed',
             ]);
 
             return;
