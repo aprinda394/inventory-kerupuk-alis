@@ -50,3 +50,12 @@ Thumbs.db
 
 /storage/framework/views/*
 !/storage/framework/views/.gitignore
+
+# Temporary backup files
+*.no9-backup
+*.before-qc-menu-fix
+*.before-rename-quality-control
+*.before-sidebar-repair
+*.broken-*
+*.logout-backup
+*.no4-backup
