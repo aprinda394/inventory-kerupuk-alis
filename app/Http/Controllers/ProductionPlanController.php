@@ -4,32 +4,58 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\ProductionPlan;
-use App\Models\ProductionStage;
 use App\Models\MaterialRequirement;
 use App\Models\RawMaterial;
+use App\Models\RawMaterialBatch;
+use App\Models\RawMaterialBatchAllocation;
 use App\Models\StockTransaction;
-use App\Models\ProductStockTransaction;
+use App\Models\User;
+use App\Models\MaterialPurchaseContact;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class ProductionPlanController extends Controller
 {
+    /**
+     * Menampilkan daftar instruksi produksi dari Owner.
+     */
     public function index(Request $request)
     {
-        $search = $request->search;
-        $status = $request->status;
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => [
+                'nullable',
+                'in:planned,in_progress,pending_qc,completed,cancelled',
+            ],
+        ]);
 
-        $productionPlans = ProductionPlan::with('product')
-            ->when($search, function ($query) use ($search) {
-                $query->where('production_code', 'like', '%' . $search . '%')
-                    ->orWhereHas('product', function ($q) use ($search) {
-                        $q->where('name', 'like', '%' . $search . '%')
-                            ->orWhere('code', 'like', '%' . $search . '%');
-                    });
+        $search = trim($validated['search'] ?? '');
+        $status = $validated['status'] ?? '';
+
+        $ownerPlans = ProductionPlan::whereHas('user', function ($query) {
+            $query->where('is_admin', false);
+        });
+
+        $productionPlans = (clone $ownerPlans)
+            ->with([
+                'product',
+                'user',
+                'qualityControls',
+            ])
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('production_code', 'like', '%' . $search . '%')
+                        ->orWhere('planned_product_name', 'like', '%' . $search . '%')
+                        ->orWhereHas('product', function ($productQuery) use ($search) {
+                            $productQuery->where('name', 'like', '%' . $search . '%')
+                                ->orWhere('code', 'like', '%' . $search . '%');
+                        });
+                });
             })
-            ->when($status, function ($query) use ($status) {
+            ->when($status !== '', function ($query) use ($status) {
                 $query->where('status', $status);
             })
             ->latest('production_date')
@@ -37,11 +63,12 @@ class ProductionPlanController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        $totalPlans = ProductionPlan::count();
-        $planned = ProductionPlan::where('status', 'planned')->count();
-        $inProgress = ProductionPlan::where('status', 'in_progress')->count();
-        $monitoringCompleted = ProductionPlan::where('status', 'monitoring_completed')->count();
-        $completed = ProductionPlan::where('status', 'completed')->count();
+        $totalPlans = (clone $ownerPlans)->count();
+        $planned = (clone $ownerPlans)->where('status', 'planned')->count();
+        $inProgress = (clone $ownerPlans)->where('status', 'in_progress')->count();
+        $pendingQc = (clone $ownerPlans)->where('status', 'pending_qc')->count();
+        $completed = (clone $ownerPlans)->where('status', 'completed')->count();
+        $cancelled = (clone $ownerPlans)->where('status', 'cancelled')->count();
 
         return view('production-plans.index', compact(
             'productionPlans',
@@ -50,154 +77,195 @@ class ProductionPlanController extends Controller
             'totalPlans',
             'planned',
             'inProgress',
-            'monitoringCompleted',
-            'completed'
+            'pendingQc',
+            'completed',
+            'cancelled'
         ));
     }
 
+    /**
+     * Admin tidak membuat instruksi produksi sendiri.
+     */
     public function create()
     {
-        $products = Product::orderBy('name')->get();
-
-        return view('production-plans.create', compact('products'));
-    }
-
-    public function store(Request $request)
-    {
-        $validated = $request->validate([
-            'product_id' => 'required|exists:products,id',
-            'production_code' => 'required|string|max:50|unique:production_plans,production_code',
-            'target_quantity' => 'required|numeric|min:0.01',
-            'production_date' => 'required|date',
-            'status' => 'required|in:planned,in_progress',
-        ], [
-            'product_id.required' => 'Produk wajib dipilih.',
-            'product_id.exists' => 'Produk tidak ditemukan.',
-            'production_code.required' => 'Kode produksi wajib diisi.',
-            'production_code.unique' => 'Kode produksi sudah digunakan.',
-            'target_quantity.required' => 'Target produksi wajib diisi.',
-            'target_quantity.min' => 'Target produksi minimal 0,01.',
-            'production_date.required' => 'Tanggal produksi wajib diisi.',
-            'status.required' => 'Status produksi wajib dipilih.',
-            'status.in' => 'Status awal produksi harus direncanakan atau sedang berjalan.',
-        ]);
-
-        DB::transaction(function () use ($validated) {
-            $validated['user_id'] = Auth::id();
-
-            $productionPlan = ProductionPlan::create($validated);
-
-            $stages = [
-                'adonan',
-                'pencetakan',
-                'penjemuran',
-                'penggorengan',
-                'pengemasan',
-            ];
-
-            foreach ($stages as $stage) {
-                ProductionStage::create([
-                    'production_plan_id' => $productionPlan->id,
-                    'stage' => $stage,
-                    'status' => 'not_started',
-                ]);
-            }
-        });
-
         return redirect()
             ->route('production-plans.index')
-            ->with('success', 'Perencanaan produksi berhasil ditambahkan.');
+            ->with(
+                'info',
+                'Instruksi produksi dikirim oleh Owner. Silakan periksa daftar instruksi masuk.'
+            );
     }
 
+    /**
+     * Admin tidak dapat membuat instruksi produksi sendiri.
+     */
+    public function store(Request $request)
+    {
+        return redirect()
+            ->route('production-plans.index')
+            ->with(
+                'error',
+                'Admin tidak dapat membuat instruksi produksi sendiri. Silakan menunggu instruksi dari Owner.'
+            );
+    }
+
+    /**
+     * Menampilkan detail produksi.
+     */
     public function show(ProductionPlan $productionPlan)
     {
         $productionPlan->load([
             'product',
             'materialRequirements.rawMaterial',
-            'productionStages',
+            'qualityControls.user',
+            'rawMaterialStockTransactions.rawMaterial',
+            'rawMaterialStockTransactions.batchAllocations.batch.rawMaterial',
         ]);
 
         /*
-         * Membuat tahapan untuk data produksi lama
-         * yang belum memiliki data tahapan.
+         * Mengambil kontak Petugas Produksi yang aktif.
+         *
+         * Admin hanya menghubungi petugas melalui WhatsApp.
+         * Petugas Produksi menentukan sendiri bahan baku yang dibawa.
+         * Admin belum melakukan pencatatan bahan baku pada tahap ini.
          */
-        if ($productionPlan->productionStages->count() === 0) {
-            $stages = [
-                'adonan',
-                'pencetakan',
-                'penjemuran',
-                'penggorengan',
-                'pengemasan',
-            ];
+        $productionContacts = MaterialPurchaseContact::query()
+            ->produksi()
+            ->aktif()
+            ->orderBy('name')
+            ->get([
+                'id',
+                'name',
+                'whatsapp_number',
+            ]);
 
-            foreach ($stages as $stage) {
-                ProductionStage::create([
-                    'production_plan_id' => $productionPlan->id,
-                    'stage' => $stage,
-                    'status' => 'not_started',
-                ]);
-            }
-
-            $productionPlan->load('productionStages');
-        }
-
-        return view(
-            'production-plans.show',
-            compact('productionPlan')
-        );
+        return view('production-plans.show', compact(
+            'productionPlan',
+            'productionContacts'
+        ));
     }
 
+    /**
+     * Menampilkan form edit produksi.
+     */
     public function edit(ProductionPlan $productionPlan)
     {
         if (
             $productionPlan->isMaterialStockDeducted() ||
             $productionPlan->isProductStockAdded() ||
-            $productionPlan->status === 'completed'
+            in_array($productionPlan->status, [
+                'pending_qc',
+                'completed',
+                'cancelled',
+            ], true)
         ) {
             return redirect()
                 ->route('production-plans.show', $productionPlan)
-                ->with('error', 'Produksi yang sudah diselesaikan tidak dapat diedit.');
+                ->with(
+                    'error',
+                    'Produksi yang sudah diproses atau dibatalkan tidak dapat diedit.'
+                );
         }
 
-        $products = Product::orderBy('name')->get();
-
         return view('production-plans.edit', compact(
-            'productionPlan',
-            'products'
+            'productionPlan'
         ));
     }
 
+    /**
+     * Memperbarui data produksi.
+     */
     public function update(Request $request, ProductionPlan $productionPlan)
     {
-        if (
-            $productionPlan->isMaterialStockDeducted() ||
-            $productionPlan->isProductStockAdded() ||
-            $productionPlan->status === 'completed'
-        ) {
-            return redirect()
-                ->route('production-plans.show', $productionPlan)
-                ->with('error', 'Produksi yang sudah diselesaikan tidak dapat diubah.');
-        }
-
         $validated = $request->validate([
-            'product_id' => 'required|exists:products,id',
-            'production_code' => 'required|string|max:50|unique:production_plans,production_code,' . $productionPlan->id,
-            'target_quantity' => 'required|numeric|min:0.01',
-            'production_date' => 'required|date',
-            'status' => 'required|in:planned,in_progress,cancelled',
+            'planned_product_name' => [
+                'required',
+                'string',
+                'max:255',
+            ],
+            'target_quantity' => [
+                'required',
+                'numeric',
+                'decimal:0,2',
+                'min:0.01',
+            ],
+            'production_date' => [
+                'required',
+                'date',
+            ],
+            'status' => [
+                'required',
+                'in:planned,in_progress,cancelled',
+            ],
         ], [
-            'product_id.required' => 'Produk wajib dipilih.',
-            'product_id.exists' => 'Produk tidak ditemukan.',
-            'production_code.required' => 'Kode produksi wajib diisi.',
-            'production_code.unique' => 'Kode produksi sudah digunakan.',
+            'planned_product_name.required' => 'Nama produk wajib diisi.',
+            'planned_product_name.string' => 'Nama produk harus berupa teks.',
+            'planned_product_name.max' => 'Nama produk maksimal 255 karakter.',
             'target_quantity.required' => 'Target produksi wajib diisi.',
-            'target_quantity.min' => 'Target produksi minimal 0,01.',
+            'target_quantity.numeric' => 'Target produksi harus berupa angka.',
+            'target_quantity.decimal' => 'Target produksi maksimal menggunakan dua angka desimal.',
+            'target_quantity.min' => 'Target produksi minimal 0,01 Kg.',
             'production_date.required' => 'Tanggal produksi wajib diisi.',
+            'production_date.date' => 'Tanggal produksi tidak valid.',
             'status.required' => 'Status produksi wajib dipilih.',
             'status.in' => 'Status produksi tidak valid.',
         ]);
 
-        $productionPlan->update($validated);
+        $result = DB::transaction(function () use ($productionPlan, $validated) {
+            $plan = ProductionPlan::whereKey($productionPlan->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (
+                $plan->isMaterialStockDeducted() ||
+                $plan->isProductStockAdded() ||
+                in_array($plan->status, [
+                    'pending_qc',
+                    'completed',
+                    'cancelled',
+                ], true)
+            ) {
+                throw ValidationException::withMessages([
+                    'status' => 'Produksi yang sudah diproses atau dibatalkan tidak dapat diubah.',
+                ]);
+            }
+
+            $plan->update([
+                'planned_product_name' => trim($validated['planned_product_name']),
+                'planned_product_unit' => 'kg',
+                'target_quantity' => $validated['target_quantity'],
+                'production_date' => $validated['production_date'],
+                'status' => $validated['status'],
+            ]);
+
+            $changed = $plan->wasChanged([
+                'planned_product_name',
+                'target_quantity',
+                'production_date',
+                'status',
+            ]);
+
+            return [
+                'changed' => $changed,
+                'production_code' => $plan->production_code,
+                'product_name' => $plan->planned_product_name,
+                'target_quantity' => $plan->target_quantity,
+                'production_date' => $plan->production_date?->format('Y-m-d'),
+                'status' => $plan->status,
+            ];
+        });
+
+        if ($result['changed']) {
+            $this->notifyOwners(
+                'Rencana Produksi Diperbarui',
+                'Rencana produksi ' . $result['production_code'] .
+                    ' untuk produk ' . $result['product_name'] .
+                    ' telah diperbarui. Target: ' .
+                    number_format((float) $result['target_quantity'], 2, ',', '.') .
+                    ' Kg. Status: ' . $this->statusLabel($result['status']) . '.',
+                route('owner.production.show', $productionPlan->id, false)
+            );
+        }
 
         return redirect()
             ->route('production-plans.index')
@@ -205,71 +273,53 @@ class ProductionPlanController extends Controller
     }
 
     /**
-     * Menyelesaikan produksi:
-     * 1. Memastikan semua tahapan selesai.
-     * 2. Memastikan kebutuhan bahan baku tersedia.
-     * 3. Mengurangi stok bahan baku.
-     * 4. Mencatat transaksi bahan baku keluar.
-     * 5. Menambah stok produk jadi berdasarkan hasil aktual.
-     * 6. Mencatat transaksi produk masuk.
+     * Mencatat hasil produksi setelah bahan baku dikeluarkan.
      *
-     * Semua proses dilakukan dalam satu database transaction.
+     * Pengeluaran bahan baku dan alokasi FIFO dilakukan saat Admin
+     * menyimpan daftar bahan yang dibawa melalui MaterialRequirementController.
+     *
+     * Method ini hanya memvalidasi catatan pengeluaran, menyimpan hasil produksi,
+     * lalu mengubah status menjadi pending_qc.
+     *
+     * Tidak ada pengurangan stok bahan baku di sini.
      */
     public function complete(Request $request, ProductionPlan $productionPlan)
     {
         $validated = $request->validate([
-            'result_quantity' => 'required|numeric|min:0.01',
+            'result_quantity' => [
+                'required',
+                'numeric',
+                'decimal:0,2',
+                'min:0.01',
+            ],
         ], [
             'result_quantity.required' => 'Jumlah hasil produksi wajib diisi.',
             'result_quantity.numeric' => 'Jumlah hasil produksi harus berupa angka.',
-            'result_quantity.min' => 'Jumlah hasil produksi minimal 0,01.',
+            'result_quantity.decimal' => 'Hasil produksi maksimal menggunakan dua angka desimal.',
+            'result_quantity.min' => 'Jumlah hasil produksi minimal 0,01 Kg.',
         ]);
 
-        DB::transaction(function () use ($productionPlan, $validated) {
-            /*
-             * Kunci rencana produksi agar tidak diproses
-             * secara bersamaan oleh dua permintaan.
-             */
+        $result = DB::transaction(function () use ($productionPlan, $validated) {
             $plan = ProductionPlan::whereKey($productionPlan->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
             /*
-             * Penanda transaksi stok digunakan untuk mencegah
-             * proses pengurangan atau penambahan stok berulang.
+             * Produksi hanya dapat diselesaikan jika bahan sudah dikeluarkan.
              */
             if (
-                $plan->material_stock_deducted_at !== null ||
-                $plan->product_stock_added_at !== null
+                $plan->material_stock_deducted_at === null ||
+                $plan->product_stock_added_at !== null ||
+                !in_array($plan->status, ['in_progress'], true)
             ) {
                 throw ValidationException::withMessages([
-                    'result_quantity' => 'Transaksi stok produksi ini sudah pernah diproses atau perlu diperiksa oleh administrator.',
+                    'result_quantity' =>
+                        'Hasil produksi hanya dapat dicatat setelah bahan baku dikeluarkan dan status produksi sedang berjalan.',
                 ]);
             }
 
             /*
-             * Pastikan seluruh tahapan produksi sudah selesai.
-             */
-            $totalStages = ProductionStage::where(
-                'production_plan_id',
-                $plan->id
-            )->count();
-
-            $unfinishedStages = ProductionStage::where(
-                'production_plan_id',
-                $plan->id
-            )
-                ->where('status', '!=', 'completed')
-                ->count();
-
-            if ($totalStages === 0 || $unfinishedStages > 0) {
-                throw ValidationException::withMessages([
-                    'result_quantity' => 'Selesaikan seluruh tahapan produksi terlebih dahulu.',
-                ]);
-            }
-
-            /*
-             * Ambil kebutuhan bahan baku dan kunci datanya.
+             * Ambil kebutuhan bahan baku.
              */
             $requirements = MaterialRequirement::where(
                 'production_plan_id',
@@ -281,116 +331,264 @@ class ProductionPlanController extends Controller
 
             if ($requirements->isEmpty()) {
                 throw ValidationException::withMessages([
-                    'result_quantity' => 'Tambahkan kebutuhan bahan baku sebelum menyelesaikan produksi.',
+                    'result_quantity' =>
+                        'Belum ada catatan bahan baku yang dikeluarkan untuk produksi ini.',
                 ]);
             }
 
             /*
-             * Kurangi stok bahan baku dan buat transaksi keluar.
+             * Pastikan setiap kebutuhan bahan sudah memiliki transaksi
+             * stok keluar yang terhubung dengan produksi ini.
+             *
+             * Stok tidak dikurangi ulang di method ini.
              */
-            foreach ($requirements as $requirement) {
-                $rawMaterial = RawMaterial::whereKey(
-                    $requirement->raw_material_id
-                )
-                    ->lockForUpdate()
-                    ->first();
+            $outgoingTransactions = StockTransaction::query()
+                ->where('production_plan_id', $plan->id)
+                ->where('type', 'out')
+                ->get()
+                ->groupBy('raw_material_id');
+
+            foreach ($requirements->groupBy('raw_material_id') as $rawMaterialId => $materialRequirements) {
+                $rawMaterial = RawMaterial::find($rawMaterialId);
 
                 if (!$rawMaterial) {
                     throw ValidationException::withMessages([
-                        'result_quantity' => 'Salah satu bahan baku tidak ditemukan.',
-                    ]);
-                }
-
-                $requiredQuantity = (float) $requirement->required_quantity;
-                $currentStock = (float) $rawMaterial->stock;
-
-                if ($currentStock < $requiredQuantity) {
-                    throw ValidationException::withMessages([
                         'result_quantity' =>
-                            'Stok bahan baku "' . $rawMaterial->name .
-                            '" tidak mencukupi. Stok tersedia: ' .
-                            $currentStock . ', kebutuhan: ' . $requiredQuantity . '.',
+                            'Salah satu bahan baku tidak ditemukan. Periksa kembali data produksi.',
                     ]);
                 }
 
-                $rawMaterial->stock = round(
-                    $currentStock - $requiredQuantity,
+                $requiredQuantity = round(
+                    (float) $materialRequirements->sum('required_quantity'),
                     2
                 );
 
-                $rawMaterial->save();
+                $transactions = $outgoingTransactions->get(
+                    $rawMaterialId,
+                    collect()
+                );
 
-                StockTransaction::create([
-                    'raw_material_id' => $rawMaterial->id,
-                    'user_id' => Auth::id(),
-                    'type' => 'out',
-                    'quantity' => $requiredQuantity,
-                    'description' => 'Pemakaian bahan baku produksi ' . $plan->production_code,
-                    'transaction_date' => now()->toDateString(),
-                ]);
+                $deductedQuantity = round(
+                    (float) $transactions->sum('quantity'),
+                    2
+                );
+
+                if (abs($deductedQuantity - $requiredQuantity) > 0.009) {
+                    throw ValidationException::withMessages([
+                        'result_quantity' =>
+                            'Catatan pengeluaran bahan baku "' . $rawMaterial->name .
+                            '" belum sesuai. Jumlah yang tercatat keluar: ' .
+                            number_format($deductedQuantity, 2, ',', '.') .
+                            ', sedangkan jumlah bahan yang dicatat: ' .
+                            number_format($requiredQuantity, 2, ',', '.') .
+                            '. Periksa kembali pencatatan bahan sebelum menyimpan hasil produksi.',
+                    ]);
+                }
+
+                /*
+                 * Pastikan seluruh transaksi keluar memiliki alokasi batch FIFO.
+                 */
+                foreach ($transactions as $transaction) {
+                    $allocationQuantity = round(
+                        (float) $transaction->batchAllocations()->sum('quantity'),
+                        2
+                    );
+
+                    if (abs($allocationQuantity - (float) $transaction->quantity) > 0.009) {
+                        throw ValidationException::withMessages([
+                            'result_quantity' =>
+                                'Alokasi batch FIFO untuk bahan baku "' . $rawMaterial->name .
+                                '" belum sesuai dengan transaksi stok keluar. Periksa riwayat batch sebelum melanjutkan.',
+                        ]);
+                    }
+                }
             }
 
             /*
-             * Tambahkan hasil produksi ke stok produk jadi.
+             * Pastikan produk tujuan sudah terdaftar.
              */
-            $product = Product::whereKey($plan->product_id)
-                ->lockForUpdate()
-                ->firstOrFail();
+            $product = null;
 
-            $resultQuantity = (float) $validated['result_quantity'];
+            if ($plan->product_id !== null) {
+                $product = Product::whereKey($plan->product_id)
+                    ->lockForUpdate()
+                    ->first();
+            }
 
-            $product->stock = round(
-                (float) $product->stock + $resultQuantity,
+            if (!$product) {
+                $matchingProducts = Product::where(
+                    'name',
+                    trim($plan->planned_product_name)
+                )
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                if ($matchingProducts->count() > 1) {
+                    throw ValidationException::withMessages([
+                        'result_quantity' =>
+                            'Ditemukan beberapa produk dengan nama "' .
+                            $plan->planned_product_name .
+                            '". Periksa data produk agar hasil produksi tidak terhubung ke produk yang salah.',
+                    ]);
+                }
+
+                $product = $matchingProducts->first();
+            }
+
+            if (!$product) {
+                throw ValidationException::withMessages([
+                    'result_quantity' =>
+                        'Produk "' . $plan->planned_product_name .
+                        '" belum terdaftar di menu Produk Jadi. Tambahkan produk terlebih dahulu sebelum menyelesaikan produksi.',
+                ]);
+            }
+
+            $resultQuantity = round(
+                (float) $validated['result_quantity'],
                 2
             );
 
-            $product->save();
-
             /*
-             * Catat transaksi produk jadi masuk.
+             * Stok produk belum bertambah sebelum hasil lolos QC.
+             *
+             * material_stock_deducted_at tidak diubah karena pengeluaran
+             * sudah dilakukan saat pencatatan bahan baku.
              */
-            ProductStockTransaction::create([
-                'product_id' => $product->id,
-                'production_plan_id' => $plan->id,
-                'user_id' => Auth::id(),
-                'type' => 'in',
-                'quantity' => $resultQuantity,
-                'description' => 'Hasil produksi ' . $plan->production_code,
-                'transaction_date' => now()->toDateString(),
-            ]);
-
-            /*
-             * Tandai rencana produksi sebagai selesai
-             * dan simpan waktu pemrosesan stok.
-             */
+            $plan->product_id = $product->id;
+            $plan->planned_product_unit = 'kg';
             $plan->result_quantity = $resultQuantity;
-            $plan->status = 'completed';
-            $plan->material_stock_deducted_at = now();
-            $plan->product_stock_added_at = now();
+            $plan->status = 'pending_qc';
             $plan->save();
+
+            return [
+                'id' => $plan->id,
+                'production_code' => $plan->production_code,
+                'product_name' => $product->name,
+                'result_quantity' => $resultQuantity,
+                'target_quantity' => $plan->target_quantity,
+            ];
         });
+
+        $this->notifyOwners(
+            'Hasil Produksi Menunggu QC',
+            'Hasil produksi ' . $result['production_code'] .
+                ' untuk produk ' . $result['product_name'] .
+                ' telah dicatat sebanyak ' .
+                number_format((float) $result['result_quantity'], 2, ',', '.') .
+                ' Kg. Pengeluaran bahan baku sebelumnya sudah tercatat menggunakan FIFO. Produksi menunggu pemeriksaan Quality Control.',
+            route('owner.production.show', $result['id'], false)
+        );
 
         return redirect()
             ->route('production-plans.show', $productionPlan)
-            ->with('success', 'Produksi berhasil diselesaikan. Stok bahan baku dan produk telah diperbarui.');
+            ->with(
+                'success',
+                'Hasil produksi berhasil dicatat. Pengeluaran bahan baku tidak diulang karena sudah tercatat saat bahan disimpan. Produksi sekarang menunggu pemeriksaan Quality Control.'
+            );
     }
 
+    /**
+     * Membuat kode produksi otomatis.
+     */
+    private function generateProductionCode(): string
+    {
+        $lastCode = ProductionPlan::query()
+            ->whereRaw("production_code REGEXP '^[0-9]+$'")
+            ->orderByRaw('CAST(production_code AS UNSIGNED) DESC')
+            ->lockForUpdate()
+            ->value('production_code');
+
+        $nextNumber = ((int) $lastCode) + 1;
+
+        return str_pad(
+            (string) $nextNumber,
+            3,
+            '0',
+            STR_PAD_LEFT
+        );
+    }
+
+    /**
+     * Menghapus produksi yang masih direncanakan.
+     */
     public function destroy(ProductionPlan $productionPlan)
     {
-        if (
-            $productionPlan->isMaterialStockDeducted() ||
-            $productionPlan->isProductStockAdded() ||
-            $productionPlan->status === 'completed'
-        ) {
-            return redirect()
-                ->route('production-plans.index')
-                ->with('error', 'Produksi yang sudah diselesaikan tidak dapat dihapus karena memiliki riwayat perubahan stok.');
-        }
+        $deletedPlan = DB::transaction(function () use ($productionPlan) {
+            $plan = ProductionPlan::whereKey($productionPlan->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $productionPlan->delete();
+            if (
+                $plan->status !== 'planned' ||
+                $plan->isMaterialStockDeducted() ||
+                $plan->isProductStockAdded()
+            ) {
+                throw ValidationException::withMessages([
+                    'production_plan' =>
+                        'Rencana produksi hanya dapat dihapus jika statusnya masih Direncanakan dan stok bahan baku belum dikurangi.',
+                ]);
+            }
+
+            $data = [
+                'production_code' => $plan->production_code,
+                'product_name' => $plan->planned_product_name,
+            ];
+
+            $plan->delete();
+
+            return $data;
+        });
+
+        $this->notifyOwners(
+            'Rencana Produksi Dihapus',
+            'Rencana produksi ' . $deletedPlan['production_code'] .
+                ' untuk produk ' . $deletedPlan['product_name'] .
+                ' telah dihapus.',
+            route('owner.production.index', [], false)
+        );
 
         return redirect()
             ->route('production-plans.index')
             ->with('success', 'Perencanaan produksi berhasil dihapus.');
+    }
+
+    /**
+     * Mengirim notifikasi aktivitas produksi kepada seluruh Owner.
+     */
+    private function notifyOwners(
+        string $title,
+        string $message,
+        string $url
+    ): void {
+        $owners = User::where('is_admin', false)->get();
+
+        foreach ($owners as $owner) {
+            $owner->notifications()->create([
+                'id' => (string) Str::uuid(),
+                'type' => 'production_plan_activity',
+                'data' => [
+                    'title' => $title,
+                    'message' => $message,
+                    'feature' => 'production',
+                    'url' => $url,
+                ],
+            ]);
+        }
+    }
+
+    /**
+     * Mengubah status produksi menjadi label.
+     */
+    private function statusLabel(string $status): string
+    {
+        return match ($status) {
+            'planned' => 'Direncanakan',
+            'in_progress' => 'Sedang Berjalan',
+            'pending_qc' => 'Menunggu QC',
+            'completed' => 'Selesai',
+            'cancelled' => 'Dibatalkan',
+            default => $status,
+        };
     }
 }

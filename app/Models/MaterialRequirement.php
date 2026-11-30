@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class MaterialRequirement extends Model
 {
@@ -15,6 +16,7 @@ class MaterialRequirement extends Model
         'production_plan_id',
         'raw_material_id',
         'required_quantity',
+        'unit',
         'available_stock',
         'shortage',
         'status',
@@ -27,22 +29,20 @@ class MaterialRequirement extends Model
     ];
 
     /**
-     * Kebutuhan bahan merupakan bagian dari satu produksi.
+     * Relasi ke rencana produksi.
      */
-    public function productionPlan()
+    public function productionPlan(): BelongsTo
     {
-        return $this->belongsTo(
-            ProductionPlan::class
-        );
+        return $this->belongsTo(ProductionPlan::class);
     }
 
     /**
-     * Kebutuhan menggunakan satu bahan baku.
+     * Relasi ke bahan baku.
+     * Tetap mengambil bahan baku yang sudah dihapus.
      */
-    public function rawMaterial()
+    public function rawMaterial(): BelongsTo
     {
-        return $this->belongsTo(
-            RawMaterial::class
-        );
+        return $this->belongsTo(RawMaterial::class)
+            ->withTrashed();
     }
 }

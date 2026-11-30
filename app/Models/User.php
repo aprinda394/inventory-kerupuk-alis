@@ -32,41 +32,51 @@ class User extends Authenticatable
         ];
     }
 
-    /**
-     * Mengecek apakah user adalah admin.
-     */
+    // Mengecek akun Admin
     public function isAdmin(): bool
     {
         return $this->is_admin === true;
     }
 
-    /**
-     * Produksi yang dibuat/dikelola user.
-     */
+    // Mengecek akun Owner
+    public function isOwner(): bool
+    {
+        return $this->is_admin === false;
+    }
+
+    // Relasi produksi
     public function productionPlans()
     {
-        return $this->hasMany(
-            ProductionPlan::class
-        );
+        return $this->hasMany(ProductionPlan::class);
     }
 
-    /**
-     * Transaksi bahan baku yang dilakukan user.
-     */
+    // Relasi transaksi bahan baku
     public function stockTransactions()
     {
+        return $this->hasMany(StockTransaction::class);
+    }
+
+    // Relasi transaksi stok produk
+    public function productStockTransactions()
+    {
+        return $this->hasMany(ProductStockTransaction::class);
+    }
+
+    // Relasi pengajuan pembelian bahan baku oleh Admin
+    public function materialPurchaseRequests()
+    {
         return $this->hasMany(
-            StockTransaction::class
+            MaterialPurchaseRequest::class,
+            'requested_by'
         );
     }
 
-    /**
-     * Transaksi stok produk yang dilakukan user.
-     */
-    public function productStockTransactions()
+    // Relasi pengajuan pembelian yang diperiksa Owner
+    public function reviewedMaterialPurchaseRequests()
     {
         return $this->hasMany(
-            ProductStockTransaction::class
+            MaterialPurchaseRequest::class,
+            'reviewed_by'
         );
     }
 }

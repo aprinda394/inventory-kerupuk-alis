@@ -4,10 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Product extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $table = 'products';
 
@@ -22,23 +24,18 @@ class Product extends Model
         'stock' => 'decimal:2',
     ];
 
-    /**
-     * Satu produk dapat memiliki banyak rencana produksi.
-     */
-    public function productionPlans()
+    public function productionPlans(): HasMany
     {
-        return $this->hasMany(
-            ProductionPlan::class
-        );
+        return $this->hasMany(ProductionPlan::class);
     }
 
-    /**
-     * Satu produk memiliki riwayat transaksi stok.
-     */
-    public function stockTransactions()
+    public function stockTransactions(): HasMany
     {
-        return $this->hasMany(
-            ProductStockTransaction::class
-        );
+        return $this->hasMany(ProductStockTransaction::class);
+    }
+
+    public function batches(): HasMany
+    {
+        return $this->hasMany(ProductBatch::class);
     }
 }

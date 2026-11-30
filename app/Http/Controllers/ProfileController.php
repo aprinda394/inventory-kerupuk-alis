@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Hash;
 class ProfileController extends Controller
 {
     /**
-     * Menampilkan profil admin.
+     * Menampilkan halaman profil pengguna.
      */
     public function edit()
     {
@@ -19,7 +19,7 @@ class ProfileController extends Controller
     }
 
     /**
-     * Memperbarui profil admin.
+     * Memperbarui profil pengguna.
      */
     public function update(Request $request)
     {
@@ -68,7 +68,7 @@ class ProfileController extends Controller
 
         return back()->with(
             'success',
-            'Profil admin berhasil diperbarui.'
+            'Profil berhasil diperbarui.'
         );
     }
 }

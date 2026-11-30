@@ -10,6 +10,7 @@ class AdminSeeder extends Seeder
 {
     public function run(): void
     {
+        // Membuat akun Admin
         User::updateOrCreate(
             [
                 'email' => 'admin@kerupukalis.test',
@@ -18,6 +19,18 @@ class AdminSeeder extends Seeder
                 'name' => 'Administrator',
                 'password' => Hash::make('admin12345'),
                 'is_admin' => true,
+            ]
+        );
+
+        // Membuat akun Owner
+        User::updateOrCreate(
+            [
+                'email' => 'owner@kerupukalis.test',
+            ],
+            [
+                'name' => 'Owner',
+                'password' => Hash::make('owner12345'),
+                'is_admin' => false,
             ]
         );
     }

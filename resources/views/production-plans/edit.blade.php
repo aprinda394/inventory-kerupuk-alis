@@ -3,7 +3,6 @@
 @section('title', 'Edit Rencana Produksi')
 
 @section('content')
-
 <div class="mx-auto max-w-4xl space-y-6">
 
     {{-- HEADER --}}
@@ -44,20 +43,12 @@
     {{-- VALIDATION ERRORS --}}
     @if($errors->any())
         <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            <div class="flex items-start gap-3">
-                <svg class="mt-0.5 h-5 w-5 shrink-0 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v4m0 4h.01M10.29 3.86l-7.82 13.5A2 2 0 004.2 20h15.6a2 2 0 001.73-2.64l-7.82-13.5a2 2 0 00-3.42 0z"/>
-                </svg>
-
-                <div>
-                    <p class="font-semibold">Perubahan belum dapat disimpan.</p>
-                    <ul class="mt-2 list-disc space-y-1 pl-5">
-                        @foreach($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            </div>
+            <p class="font-semibold">Perubahan belum dapat disimpan.</p>
+            <ul class="mt-2 list-disc space-y-1 pl-5">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
         </div>
     @endif
 
@@ -77,7 +68,7 @@
                         Informasi Rencana Produksi
                     </h2>
                     <p class="mt-1 text-sm text-slate-500">
-                        Pastikan data yang diperbarui sudah benar.
+                        Pastikan informasi yang diperbarui sudah benar.
                     </p>
                 </div>
             </div>
@@ -90,52 +81,49 @@
             @csrf
             @method('PUT')
 
-            {{-- PRODUK --}}
+            {{-- NAMA PRODUK --}}
             <div class="mb-6">
-                <label for="product_id" class="mb-2 block text-sm font-semibold text-slate-700">
-                    Produk <span class="text-red-500">*</span>
-                </label>
-
-                <select id="product_id"
-                        name="product_id"
-                        required
-                        class="w-full rounded-xl border-slate-300 px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-blue-500">
-
-                    <option value="">-- Pilih Produk --</option>
-
-                    @foreach($products as $product)
-                        <option value="{{ $product->id }}"
-                            {{ (string) old('product_id', $productionPlan->product_id) === (string) $product->id ? 'selected' : '' }}>
-                            {{ $product->code }} - {{ $product->name }}
-                        </option>
-                    @endforeach
-
-                </select>
-
-                @error('product_id')
-                    <p class="mt-1.5 text-sm text-red-600">{{ $message }}</p>
-                @enderror
-            </div>
-
-            {{-- KODE PRODUKSI --}}
-            <div class="mb-6">
-                <label for="production_code" class="mb-2 block text-sm font-semibold text-slate-700">
-                    Kode Produksi <span class="text-red-500">*</span>
+                <label for="planned_product_name" class="mb-2 block text-sm font-semibold text-slate-700">
+                    Nama Produk <span class="text-red-500">*</span>
                 </label>
 
                 <input type="text"
-                       id="production_code"
-                       name="production_code"
-                       value="{{ old('production_code', $productionPlan->production_code) }}"
-                       placeholder="Contoh: PRD-2026-001"
-                       maxlength="50"
+                       id="planned_product_name"
+                       name="planned_product_name"
+                       value="{{ old('planned_product_name', $productionPlan->planned_product_name) }}"
+                       placeholder="Contoh: Kerupuk Alis Original"
+                       maxlength="255"
                        autocomplete="off"
                        required
                        class="w-full rounded-xl border-slate-300 px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-blue-500">
 
-                @error('production_code')
+                <p class="mt-1.5 text-xs text-slate-400">
+                    Nama produk yang akan dibuat melalui proses produksi.
+                </p>
+
+                @error('planned_product_name')
                     <p class="mt-1.5 text-sm text-red-600">{{ $message }}</p>
                 @enderror
+            </div>
+
+            {{-- SATUAN PRODUKSI --}}
+            <div class="mb-6">
+                <label class="mb-2 block text-sm font-semibold text-slate-700">
+                    Satuan Produksi
+                </label>
+
+                <div class="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                    <div>
+                        <p class="text-sm font-semibold text-slate-800">Kilogram (Kg)</p>
+                        <p class="mt-1 text-xs text-slate-500">
+                            Seluruh proses produksi menggunakan satuan Kg.
+                        </p>
+                    </div>
+
+                    <span class="rounded-lg bg-blue-100 px-4 py-2 text-sm font-bold text-blue-700">
+                        Kg
+                    </span>
+                </div>
             </div>
 
             {{-- TARGET PRODUKSI --}}
@@ -144,18 +132,24 @@
                     Target Produksi <span class="text-red-500">*</span>
                 </label>
 
-                <input type="number"
-                       id="target_quantity"
-                       name="target_quantity"
-                       value="{{ old('target_quantity', $productionPlan->target_quantity) }}"
-                       placeholder="Contoh: 100"
-                       min="0.01"
-                       step="0.01"
-                       required
-                       class="w-full rounded-xl border-slate-300 px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-blue-500">
+                <div class="flex flex-col gap-2 sm:flex-row">
+                    <input type="number"
+                           id="target_quantity"
+                           name="target_quantity"
+                           value="{{ old('target_quantity', $productionPlan->target_quantity) }}"
+                           placeholder="Contoh: 100"
+                           min="0.01"
+                           step="0.01"
+                           required
+                           class="w-full rounded-xl border-slate-300 px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-blue-500 sm:flex-1">
+
+                    <div class="flex items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-600 sm:min-w-28">
+                        Kg
+                    </div>
+                </div>
 
                 <p class="mt-1.5 text-xs text-slate-400">
-                    Masukkan jumlah produk yang ditargetkan untuk diproduksi.
+                    Masukkan jumlah target produksi dalam kilogram.
                 </p>
 
                 @error('target_quantity')
@@ -202,17 +196,15 @@
                         Sedang Berjalan
                     </option>
 
-                    <option value="completed"
-                        {{ old('status', $productionPlan->status) === 'completed' ? 'selected' : '' }}>
-                        Selesai
-                    </option>
-
                     <option value="cancelled"
                         {{ old('status', $productionPlan->status) === 'cancelled' ? 'selected' : '' }}>
                         Dibatalkan
                     </option>
-
                 </select>
+
+                <p class="mt-1.5 text-xs text-slate-400">
+                    Status Menunggu QC dan Selesai ditentukan otomatis melalui proses produksi dan pemeriksaan QC.
+                </p>
 
                 @error('status')
                     <p class="mt-1.5 text-sm text-red-600">{{ $message }}</p>
@@ -236,10 +228,7 @@
                 </button>
 
             </div>
-
         </form>
     </div>
-
 </div>
-
 @endsection

@@ -4,10 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class RawMaterial extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $table = 'raw_materials';
 
@@ -27,29 +29,34 @@ class RawMaterial extends Model
     /**
      * Satu bahan baku memiliki banyak transaksi stok.
      */
-    public function stockTransactions()
+    public function stockTransactions(): HasMany
     {
-        return $this->hasMany(
-            StockTransaction::class
-        );
+        return $this->hasMany(StockTransaction::class);
     }
 
     /**
      * Satu bahan baku dapat digunakan
      * pada banyak kebutuhan produksi.
      */
-    public function materialRequirements()
+    public function materialRequirements(): HasMany
     {
-        return $this->hasMany(
-            MaterialRequirement::class
-        );
+        return $this->hasMany(MaterialRequirement::class);
     }
 
     /**
-     * Mengecek stok minimum.
+     * Satu bahan baku memiliki banyak batch stok.
+     */
+    public function batches(): HasMany
+    {
+        return $this->hasMany(RawMaterialBatch::class);
+    }
+
+    /**
+     * Mengecek apakah stok mencapai atau berada
+     * di bawah batas minimum.
      */
     public function isLowStock(): bool
     {
-        return $this->stock <= $this->minimum_stock;
+        return (float) $this->stock <= (float) $this->minimum_stock;
     }
 }

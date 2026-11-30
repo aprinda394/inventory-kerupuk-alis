@@ -7,11 +7,17 @@ use Illuminate\Support\Facades\Auth;
 
 class LoginController extends Controller
 {
+    /**
+     * Menampilkan halaman login.
+     */
     public function showLogin()
     {
         return view('auth.login');
     }
 
+    /**
+     * Proses login Admin dan Owner.
+     */
     public function login(Request $request)
     {
         $credentials = $request->validate([
@@ -23,27 +29,33 @@ class LoginController extends Controller
             'password.required' => 'Password wajib diisi.',
         ]);
 
-        // Hanya akun admin yang boleh masuk
-        $credentials['is_admin'] = true;
-
+        // Memeriksa email dan password tanpa membatasi jenis akun.
         if (Auth::attempt(
             $credentials,
             $request->boolean('remember')
         )) {
             $request->session()->regenerate();
 
-            return redirect()->intended(
-                route('dashboard')
-            );
+            $user = Auth::user();
+
+            // Arahkan pengguna sesuai jenis akun.
+            if ($user->isAdmin()) {
+                return redirect()->route('dashboard');
+            }
+
+            return redirect()->route('owner.dashboard');
         }
 
         return back()
             ->withErrors([
-                'email' => 'Email atau password salah atau akun bukan administrator.',
+                'email' => 'Email atau password salah.',
             ])
             ->onlyInput('email');
     }
 
+    /**
+     * Proses logout.
+     */
     public function logout(Request $request)
     {
         Auth::logout();

@@ -4,6 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class ProductionPlan extends Model
 {
@@ -14,8 +17,11 @@ class ProductionPlan extends Model
     protected $fillable = [
         'product_id',
         'user_id',
+        'planned_product_name',
+        'planned_product_unit',
         'production_code',
         'target_quantity',
+        'owner_instruction',
         'result_quantity',
         'production_date',
         'status',
@@ -32,60 +38,77 @@ class ProductionPlan extends Model
     ];
 
     /**
-     * Produksi memiliki satu produk.
+     * Produk yang dihasilkan dari produksi.
      */
-    public function product()
+    public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
     }
 
     /**
-     * Produksi dibuat/dikelola oleh user.
+     * Owner yang mengirim instruksi atau pengguna terkait produksi.
      */
-    public function user()
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
     /**
-     * Satu produksi memiliki banyak kebutuhan bahan baku.
+     * Daftar kebutuhan bahan baku produksi.
      */
-    public function materialRequirements()
+    public function materialRequirements(): HasMany
     {
         return $this->hasMany(MaterialRequirement::class);
     }
 
     /**
-     * Satu produksi memiliki lima tahapan produksi.
+     * Transaksi penggunaan bahan baku untuk produksi ini.
      */
-    public function productionStages()
-    {
-        return $this->hasMany(ProductionStage::class);
-    }
-
-    /**
-     * Riwayat stok produk yang berasal dari produksi ini.
-     */
-    public function productStockTransactions()
+    public function rawMaterialStockTransactions(): HasMany
     {
         return $this->hasMany(
-            ProductStockTransaction::class
+            StockTransaction::class,
+            'production_plan_id'
         );
     }
 
     /**
-     * Mengecek apakah bahan baku produksi sudah dipotong.
+     * Riwayat perubahan stok produk dari produksi ini.
      */
-    public function isMaterialStockDeducted(): bool
+    public function productStockTransactions(): HasMany
     {
-        return !is_null($this->material_stock_deducted_at);
+        return $this->hasMany(ProductStockTransaction::class);
     }
 
     /**
-     * Mengecek apakah hasil produksi sudah masuk stok produk.
+     * Satu produksi hanya memiliki satu pemeriksaan QC.
+     */
+    public function qualityControls(): HasOne
+    {
+        return $this->hasOne(QualityControl::class);
+    }
+
+    /**
+     * Batch produk jadi yang dihasilkan dari produksi ini.
+     */
+    public function productBatch(): HasOne
+    {
+        return $this->hasOne(ProductBatch::class);
+    }
+
+    /**
+     * Mengecek apakah stok bahan baku sudah dikurangi.
+     */
+    public function isMaterialStockDeducted(): bool
+    {
+        return $this->material_stock_deducted_at !== null;
+    }
+
+    /**
+     * Mengecek apakah stok produk jadi sudah ditambahkan.
      */
     public function isProductStockAdded(): bool
     {
-        return !is_null($this->product_stock_added_at);
+        return $this->product_stock_added_at !== null;
     }
 }
