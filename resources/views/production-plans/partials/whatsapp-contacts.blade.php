@@ -32,6 +32,7 @@
     $encodedMessage = rawurlencode($message);
 @endphp
 
+@if($productionPlan->status === 'planned' && $productionPlan->whatsapp_sent_at === null)
 <section class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-xl">
 
     {{-- HEADER --}}
@@ -141,6 +142,7 @@
                                 <a href="{{ $whatsappUrl }}"
                                    target="_blank"
                                    rel="noopener noreferrer"
+                                   onclick="document.getElementById('whatsapp-confirm-{{ $productionPlan->id }}').classList.remove('hidden')"
                                    class="flex w-full items-center justify-center gap-3 rounded-xl bg-[#16a34a] px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-emerald-950/30 transition duration-200 hover:bg-[#15803d] hover:shadow-emerald-900/40 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 focus:ring-offset-zinc-900">
 
                                     <svg xmlns="http://www.w3.org/2000/svg"
@@ -262,6 +264,32 @@
 
         @endif
 
+        {{-- KONFIRMASI DITAMPILKAN SETELAH ADMIN MEMBUKA WHATSAPP --}}
+        <div id="whatsapp-confirm-{{ $productionPlan->id }}" class="hidden rounded-xl border border-amber-700/50 bg-amber-950/20 p-4">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <p class="text-sm font-bold text-amber-300">Konfirmasi WhatsApp</p>
+                    <p class="mt-1 text-xs leading-relaxed text-zinc-300">Setelah pesan benar-benar dikirim melalui WhatsApp, tekan tombol konfirmasi berikut.</p>
+                </div>
+                <form method="POST" action="{{ route('production-plans.whatsapp-sent', $productionPlan) }}" onsubmit="return confirm('Apakah instruksi produksi sudah benar-benar dikirim melalui WhatsApp?');">
+                    @csrf
+                    @method('PATCH')
+                    <button type="submit" class="inline-flex w-full items-center justify-center rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-emerald-500 sm:w-auto">
+                        Konfirmasi WhatsApp Sudah Dikirim
+                    </button>
+                </form>
+            </div>
+        </div>
+
     </div>
 
 </section>
+@elseif($productionPlan->whatsapp_sent_at !== null)
+    <section class="rounded-2xl border border-emerald-800/60 bg-emerald-950/20 p-5">
+        <p class="text-sm font-bold text-emerald-300">Instruksi WhatsApp Telah Dikonfirmasi</p>
+        <p class="mt-1 text-sm text-zinc-300">Status produksi: Sedang Berjalan.</p>
+        <p class="mt-1 text-xs text-zinc-400">
+            Dikonfirmasi pada {{ $productionPlan->whatsapp_sent_at->format('d/m/Y H:i') }} WIB.
+        </p>
+    </section>
+@endif

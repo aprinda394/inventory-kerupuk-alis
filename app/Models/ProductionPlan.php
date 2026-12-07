@@ -22,6 +22,7 @@ class ProductionPlan extends Model
         'production_code',
         'target_quantity',
         'owner_instruction',
+        'whatsapp_sent_at',
         'result_quantity',
         'production_date',
         'status',
@@ -33,6 +34,7 @@ class ProductionPlan extends Model
         'target_quantity' => 'decimal:2',
         'result_quantity' => 'decimal:2',
         'production_date' => 'date',
+        'whatsapp_sent_at' => 'datetime',
         'material_stock_deducted_at' => 'datetime',
         'product_stock_added_at' => 'datetime',
     ];

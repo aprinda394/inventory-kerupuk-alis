@@ -25,15 +25,16 @@
     $sourceLabels = [
         'opening_stock' => 'Stok Awal',
         'purchase' => 'Pembelian',
+        'adjustment' => 'Penambahan Stok',
     ];
 
     $stock = (float) $rawMaterial->stock;
     $minimumStock = (float) $rawMaterial->minimum_stock;
     $stockDifference = $stock - $minimumStock;
 
-    $canDeleteMaster = !$rawMaterial->stockTransactions()->exists()
-        && !$rawMaterial->batches()->exists()
-        && !$rawMaterial->materialRequirements()->exists();
+    // Riwayat transaksi, batch, dan produksi tidak menghalangi Soft Delete.
+    // Penghapusan hanya ditentukan oleh stok bahan baku yang harus 0.
+    $canDeleteMaster = round($stock, 2) === 0.0;
 @endphp
 
 <div class="space-y-7">
@@ -93,7 +94,7 @@
                     @if($canDeleteMaster)
                         <form action="{{ route('owner.raw-materials.destroy', $rawMaterial) }}"
                               method="POST"
-                              onsubmit="return confirm('Yakin ingin menghapus master bahan baku {{ addslashes($rawMaterial->name) }}? Tindakan ini tidak dapat dibatalkan.');">
+                              onsubmit="return confirm('Yakin ingin menghapus master bahan baku {{ addslashes($rawMaterial->name) }}? Data master akan disembunyikan dari daftar aktif, sedangkan riwayat transaksi, batch, dan produksi tetap disimpan.');">
                             @csrf
                             @method('DELETE')
                             <button type="submit"
@@ -105,8 +106,8 @@
                             </button>
                         </form>
                     @else
-                        <span class="inline-flex items-center rounded-xl border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs text-slate-400">
-                            Tidak dapat dihapus karena sudah memiliki riwayat
+                        <span class="inline-flex items-center rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+                            Tidak dapat dihapus karena stok masih tersedia
                         </span>
                     @endif
 

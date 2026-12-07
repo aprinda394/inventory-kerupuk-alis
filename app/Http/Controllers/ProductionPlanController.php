@@ -146,130 +146,69 @@ class ProductionPlanController extends Controller
     }
 
     /**
-     * Menampilkan form edit produksi.
+     * Admin tidak diperbolehkan mengedit instruksi produksi Owner.
      */
     public function edit(ProductionPlan $productionPlan)
     {
-        if (
-            $productionPlan->isMaterialStockDeducted() ||
-            $productionPlan->isProductStockAdded() ||
-            in_array($productionPlan->status, [
-                'pending_qc',
-                'completed',
-                'cancelled',
-            ], true)
-        ) {
-            return redirect()
-                ->route('production-plans.show', $productionPlan)
-                ->with(
-                    'error',
-                    'Produksi yang sudah diproses atau dibatalkan tidak dapat diedit.'
-                );
-        }
-
-        return view('production-plans.edit', compact(
-            'productionPlan'
-        ));
+        return redirect()
+            ->route('production-plans.show', $productionPlan)
+            ->with('error', 'Admin tidak memiliki akses untuk mengedit instruksi produksi. Perubahan instruksi menjadi kewenangan Owner sebelum proses dikonfirmasi.');
     }
 
     /**
-     * Memperbarui data produksi.
+     * Admin tidak diperbolehkan memperbarui instruksi produksi Owner.
      */
     public function update(Request $request, ProductionPlan $productionPlan)
     {
-        $validated = $request->validate([
-            'planned_product_name' => [
-                'required',
-                'string',
-                'max:255',
-            ],
-            'target_quantity' => [
-                'required',
-                'numeric',
-                'decimal:0,2',
-                'min:0.01',
-            ],
-            'production_date' => [
-                'required',
-                'date',
-            ],
-            'status' => [
-                'required',
-                'in:planned,in_progress,cancelled',
-            ],
-        ], [
-            'planned_product_name.required' => 'Nama produk wajib diisi.',
-            'planned_product_name.string' => 'Nama produk harus berupa teks.',
-            'planned_product_name.max' => 'Nama produk maksimal 255 karakter.',
-            'target_quantity.required' => 'Target produksi wajib diisi.',
-            'target_quantity.numeric' => 'Target produksi harus berupa angka.',
-            'target_quantity.decimal' => 'Target produksi maksimal menggunakan dua angka desimal.',
-            'target_quantity.min' => 'Target produksi minimal 0,01 Kg.',
-            'production_date.required' => 'Tanggal produksi wajib diisi.',
-            'production_date.date' => 'Tanggal produksi tidak valid.',
-            'status.required' => 'Status produksi wajib dipilih.',
-            'status.in' => 'Status produksi tidak valid.',
-        ]);
+        return redirect()
+            ->route('production-plans.show', $productionPlan)
+            ->with('error', 'Admin tidak memiliki akses untuk mengubah instruksi produksi.');
+    }
 
-        $result = DB::transaction(function () use ($productionPlan, $validated) {
+    /**
+     * Konfirmasi manual setelah Admin benar-benar mengirim pesan melalui WhatsApp.
+     * Pembukaan WhatsApp saja tidak mengubah status produksi.
+     */
+    public function markWhatsappSent(ProductionPlan $productionPlan)
+    {
+        $result = DB::transaction(function () use ($productionPlan) {
             $plan = ProductionPlan::whereKey($productionPlan->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if (
-                $plan->isMaterialStockDeducted() ||
-                $plan->isProductStockAdded() ||
-                in_array($plan->status, [
-                    'pending_qc',
-                    'completed',
-                    'cancelled',
-                ], true)
-            ) {
+            if (!$plan->user || $plan->user->is_admin) {
+                abort(404);
+            }
+
+            if ($plan->status !== 'planned' || $plan->whatsapp_sent_at !== null) {
                 throw ValidationException::withMessages([
-                    'status' => 'Produksi yang sudah diproses atau dibatalkan tidak dapat diubah.',
+                    'whatsapp_sent' => 'Konfirmasi WhatsApp hanya dapat dilakukan satu kali ketika instruksi masih berstatus Direncanakan.',
                 ]);
             }
 
-            $plan->update([
-                'planned_product_name' => trim($validated['planned_product_name']),
-                'planned_product_unit' => 'kg',
-                'target_quantity' => $validated['target_quantity'],
-                'production_date' => $validated['production_date'],
-                'status' => $validated['status'],
-            ]);
-
-            $changed = $plan->wasChanged([
-                'planned_product_name',
-                'target_quantity',
-                'production_date',
-                'status',
-            ]);
+            $plan->whatsapp_sent_at = now();
+            $plan->status = 'in_progress';
+            $plan->save();
 
             return [
-                'changed' => $changed,
+                'id' => $plan->id,
                 'production_code' => $plan->production_code,
                 'product_name' => $plan->planned_product_name,
-                'target_quantity' => $plan->target_quantity,
-                'production_date' => $plan->production_date?->format('Y-m-d'),
-                'status' => $plan->status,
             ];
         });
 
-        if ($result['changed']) {
-            $this->notifyOwners(
-                'Rencana Produksi Diperbarui',
-                'Rencana produksi ' . $result['production_code'] .
-                    ' untuk produk ' . $result['product_name'] .
-                    ' telah diperbarui. Target: ' .
-                    number_format((float) $result['target_quantity'], 2, ',', '.') .
-                    ' Kg. Status: ' . $this->statusLabel($result['status']) . '.',
-                route('owner.production.show', $productionPlan->id, false)
-            );
-        }
+        $this->notifyOwners(
+            'Instruksi Produksi Telah Dikirim',
+            'Admin telah mengonfirmasi bahwa instruksi produksi ' .
+                $result['production_code'] . ' untuk produk ' .
+                $result['product_name'] .
+                ' telah dikirim melalui WhatsApp kepada petugas. Status produksi sekarang Sedang Berjalan.',
+            route('owner.production.show', $result['id'], false)
+        );
 
         return redirect()
-            ->route('production-plans.index')
-            ->with('success', 'Perencanaan produksi berhasil diperbarui.');
+            ->route('production-plans.show', $result['id'])
+            ->with('success', 'Pengiriman instruksi WhatsApp telah dikonfirmasi. Status produksi berubah menjadi Sedang Berjalan.');
     }
 
     /**

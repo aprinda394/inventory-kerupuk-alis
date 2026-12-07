@@ -5,12 +5,6 @@
 @section('content')
 
 @php
-    $formatQuantity = function ($value) {
-        $number = number_format((float) ($value ?? 0), 2, ',', '.');
-
-        return rtrim(rtrim($number, '0'), ',');
-    };
-
     $product = $productionPlan->product;
 
     $productName = $product?->name
@@ -22,192 +16,92 @@
     $materialStockDeducted = $productionPlan->material_stock_deducted_at !== null;
     $productStockAdded = $productionPlan->product_stock_added_at !== null;
 
+    // Relasi qualityControls adalah HasOne: satu data QC atau null.
     $latestQC = $productionPlan->qualityControls;
 
     $requirements = $productionPlan->materialRequirements;
-    $hasRequirements = $requirements->isNotEmpty();
-
-    $canEdit = in_array($productionPlan->status, ['planned', 'in_progress'], true)
-        && !$materialStockDeducted
-        && !$productStockAdded;
-
-    $canInspect = $productionPlan->status === 'pending_qc'
-        && !$productStockAdded
-        && $productionPlan->result_quantity !== null
-        && !$latestQC;
-
-    $allMaterialsAvailable = $hasRequirements && $requirements->every(
-        function ($requirement) {
-            return $requirement->rawMaterial !== null
-                && (float) $requirement->rawMaterial->stock
-                    >= (float) $requirement->required_quantity;
-        }
-    );
-
-    $canCompleteProduction = $canEdit && $allMaterialsAvailable;
-
-    // Bahan sudah dikurangi tidak berarti hasil produksi sudah dicatat.
-    // Form hasil tetap ditampilkan sampai jumlah hasil benar-benar lebih dari 0.
-    $canRecordResult = $materialStockDeducted
-        && !$productStockAdded
-        && $productionPlan->status === 'in_progress'
-        && (float) ($productionPlan->result_quantity ?? 0) <= 0;
-
     $totalProduction = (float) ($productionPlan->result_quantity ?? 0);
-    $targetProduction = (float) ($productionPlan->target_quantity ?? 0);
-    $productionDifference = $totalProduction - $targetProduction;
-
-    $productionComparison = null;
-
-    if ($productionPlan->result_quantity !== null && $totalProduction > 0) {
-        if (abs($productionDifference) < 0.0001) {
-            $productionComparison = [
-                'type' => 'equal',
-                'label' => 'Sesuai Target',
-                'difference' => 0,
-                'message' => 'Hasil produksi sudah sesuai dengan target yang ditetapkan Owner.',
-            ];
-        } elseif ($productionDifference > 0) {
-            $productionComparison = [
-                'type' => 'above',
-                'label' => 'Melebihi Target',
-                'difference' => $productionDifference,
-                'message' => 'Hasil produksi melebihi target sebanyak ' . $formatQuantity($productionDifference) . ' Kg.',
-            ];
-        } else {
-            $productionComparison = [
-                'type' => 'below',
-                'label' => 'Di Bawah Target',
-                'difference' => abs($productionDifference),
-                'message' => 'Hasil produksi masih kurang ' . $formatQuantity(abs($productionDifference)) . ' Kg dari target.',
-            ];
-        }
-    }
-
-    $editReason = match ($productionPlan->status) {
-        'pending_qc' => 'Produksi sedang menunggu pemeriksaan QC sehingga tidak dapat diedit.',
-        'completed' => 'Produksi yang sudah selesai tidak dapat diedit.',
-        'cancelled' => 'Produksi yang sudah dibatalkan tidak dapat diedit.',
-        default => 'Data produksi ini sudah diproses dan tidak dapat diedit.',
-    };
-
-    if ($materialStockDeducted || $productStockAdded) {
-        $editReason = 'Stok bahan baku atau produk sudah diproses sehingga data tidak dapat diedit.';
-    }
-
-    $sourceLabels = [
-        'purchase' => 'Pembelian',
-        'production' => 'Produksi',
-        'adjustment' => 'Penyesuaian Stok',
-        'return' => 'Pengembalian',
-    ];
 @endphp
 
-<div class="mx-auto max-w-7xl space-y-7">
+<div class="mx-auto max-w-7xl space-y-6">
 
     {{-- HEADER --}}
-    <section class="relative overflow-hidden rounded-2xl border border-zinc-800 bg-gradient-to-br from-zinc-900 via-zinc-900 to-teal-950/40 px-5 py-5 shadow-xl sm:px-6">
-        <div class="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full bg-teal-500/5 blur-3xl"></div>
-        <div class="relative">
-            <div class="mb-3 flex flex-wrap items-center gap-2 text-xs text-slate-400">
-                <a href="{{ route('dashboard') }}" class="transition hover:text-teal-300">Inventory</a>
-                <span>/</span>
-                <a href="{{ route('production-plans.index') }}" class="transition hover:text-teal-300">Produksi</a>
-                <span>/</span>
-                <span class="text-zinc-300">Detail</span>
+    <div>
+        <div class="mb-2 flex flex-wrap items-center gap-2 text-sm text-slate-400">
+            <a href="{{ route('dashboard') }}" class="transition hover:text-teal-400">
+                Dashboard
+            </a>
+            <span>/</span>
+            <a href="{{ route('production-plans.index') }}" class="transition hover:text-teal-400">
+                Pemantauan Produksi
+            </a>
+            <span>/</span>
+            <span class="text-slate-500">Detail</span>
+        </div>
+
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <h1 class="text-2xl font-bold text-white">
+                    {{ $productionPlan->production_code }}
+                </h1>
+                <p class="mt-1 text-sm text-slate-500">
+                    Detail rencana produksi, penggunaan bahan baku, dan hasil pemeriksaan kualitas.
+                </p>
             </div>
 
-            <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-                <div class="min-w-0">
-                    <p class="text-sm font-bold uppercase tracking-wide text-teal-400">Manajemen Produksi</p>
-                    <h1 class="mt-2 text-3xl font-bold tracking-tight text-white">Detail Produksi</h1>
-                    <p class="mt-2 text-sm text-zinc-400">
-                        Kode Produksi: <span class="font-semibold text-zinc-200">{{ $productionPlan->production_code }}</span>
-                    </p>
-                </div>
-
-                <div class="flex flex-wrap gap-2">
-                    <a href="{{ route('production-plans.index') }}"
-                       class="rounded-xl border border-zinc-700 bg-zinc-800/80 px-4 py-2.5 text-sm font-semibold text-zinc-200 transition hover:bg-zinc-700">
-                        Kembali
-                    </a>
-
-                    @if($canEdit)
-                        <a href="{{ route('production-plans.edit', $productionPlan) }}"
-                           class="rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-teal-950/30 transition hover:bg-teal-500">
-                            Edit Produksi
-                        </a>
-                    @else
-                        <button type="button"
-                                disabled
-                                title="{{ $editReason }}"
-                                class="cursor-not-allowed rounded-xl bg-zinc-800/55 px-4 py-2.5 text-sm font-semibold text-zinc-300">
-                            Edit Produksi
-                        </button>
-                    @endif
-                </div>
+            <div class="flex flex-wrap items-center gap-3">
+                <a href="{{ route('production-plans.index') }}"
+                   class="inline-flex items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-slate-400 transition hover:bg-zinc-800">
+                    Kembali
+                </a>
             </div>
         </div>
-    </section>
+    </div>
 
-    {{-- NOTIFIKASI --}}
-    @if(session('success'))
-        <div class="rounded-xl border border-emerald-700/60 bg-emerald-900/35 px-4 py-3 text-sm text-emerald-300">
-            {{ session('success') }}
-        </div>
-    @endif
-
-    @if(session('error'))
-        <div class="rounded-xl border border-red-700/60 bg-red-900/35 px-4 py-3 text-sm text-red-300">
-            {{ session('error') }}
-        </div>
-    @endif
-
-    @if($errors->any())
-        <div class="rounded-xl border border-red-700/60 bg-red-900/35 px-4 py-3 text-sm text-red-300">
-            <p class="font-semibold">Ada data yang belum valid.</p>
-            <ul class="mt-2 list-disc space-y-1 pl-5">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
-    {{-- INFORMASI PRODUKSI --}}
+    {{-- INFORMASI PRODUKSI DAN PRODUK --}}
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
 
-        <div class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900">
-            <div class="border-b border-zinc-800 px-6 py-4">
+        {{-- INFORMASI PRODUKSI --}}
+        <div class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-sm">
+            <div class="border-b border-zinc-800 px-6 py-5">
                 <h2 class="text-lg font-bold text-white">Informasi Produksi</h2>
-                <p class="mt-1 text-sm text-zinc-300">Informasi utama rencana produksi.</p>
+                <p class="mt-1 text-sm text-slate-500">
+                    Informasi utama rencana produksi.
+                </p>
             </div>
 
-            <div class="space-y-4 p-6">
+            <div class="space-y-5 p-6">
                 <div>
-                    <p class="text-sm text-zinc-300">Kode Produksi</p>
+                    <p class="text-sm text-slate-500">Kode Produksi</p>
                     <p class="mt-1 font-semibold text-white">
                         {{ $productionPlan->production_code }}
                     </p>
                 </div>
 
                 <div>
-                    <p class="text-sm text-zinc-300">Produk</p>
+                    <p class="text-sm text-slate-500">Produk</p>
                     <p class="mt-1 font-semibold text-white">{{ $productName }}</p>
-                    <p class="mt-1 text-xs text-zinc-300">
+                    <p class="mt-1 text-xs text-slate-500">
                         {{ $productCode ?? 'Produk belum dibuat' }}
                     </p>
                 </div>
 
                 <div>
-                    <p class="text-sm text-zinc-300">Target Produksi</p>
+                    <p class="text-sm text-slate-500">Target Produksi</p>
                     <p class="mt-1 font-semibold text-white">
-                        {{ $formatQuantity($productionPlan->target_quantity) }} Kg
+                        {{ number_format($productionPlan->target_quantity, 2, ',', '.') }} Kg
+                    </p>
+                </div>
+
+                <div>
+                    <p class="text-sm text-slate-500">Tanggal Produksi</p>
+                    <p class="mt-1 font-semibold text-white">
+                        {{ $productionPlan->production_date?->format('d/m/Y') ?? '-' }}
                     </p>
                 </div>
 
                 {{-- INSTRUKSI TAMBAHAN DARI OWNER --}}
-                <div class="rounded-xl border border-teal-700/60 bg-teal-900/35 p-4">
+                <div class="rounded-xl border border-teal-500/20 bg-teal-500/10 p-4">
                     <div class="flex items-center gap-2">
                         <svg xmlns="http://www.w3.org/2000/svg"
                              class="h-5 w-5 text-teal-400"
@@ -217,288 +111,287 @@
                              stroke-width="1.8">
                             <path stroke-linecap="round"
                                   stroke-linejoin="round"
-                                  d="M8 10h8M8 14h5m-9 6h16a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                                  d="M8 10h8M8 14h5m-9 6h16a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                         </svg>
-                        <p class="font-semibold text-teal-200">Instruksi Owner</p>
+                        <p class="text-sm font-semibold text-teal-300">
+                            Instruksi Tambahan dari Owner
+                        </p>
                     </div>
 
-                    <p class="mt-3 whitespace-pre-line text-sm leading-relaxed text-teal-300">
-                        {{ $productionPlan->owner_instruction ?: 'Tidak ada instruksi tambahan dari Owner.' }}
-                    </p>
+                    @if(filled($productionPlan->owner_instruction))
+                        <p class="mt-3 whitespace-pre-line break-words text-sm leading-relaxed text-slate-300">{{ $productionPlan->owner_instruction }}</p>
+                    @else
+                        <p class="mt-3 text-sm italic text-slate-500">
+                            Tidak ada instruksi tambahan.
+                        </p>
+                    @endif
                 </div>
 
                 <div>
-                    <p class="text-sm text-zinc-300">Tanggal Produksi</p>
-                    <p class="mt-1 font-semibold text-white">
-                        {{ $productionPlan->production_date?->format('d/m/Y') ?? '-' }}
-                    </p>
-                </div>
+                    <p class="text-sm text-slate-500">Status Produksi</p>
 
-                <div>
-                    <p class="text-sm text-zinc-300">Status Produksi</p>
-
-                    @php
-                        $statusStyle = match ($productionPlan->status) {
-                            'planned' => 'bg-zinc-800/55 text-zinc-300',
-                            'in_progress' => 'bg-teal-900/50 text-teal-300',
-                            'pending_qc' => 'bg-amber-900/50 text-amber-300',
-                            'completed' => 'bg-emerald-900/50 text-emerald-300',
-                            'cancelled' => 'bg-red-900/50 text-red-300',
-                            default => 'bg-zinc-800/55 text-zinc-300',
-                        };
-
-                        $statusText = match ($productionPlan->status) {
-                            'planned' => 'Direncanakan',
-                            'in_progress' => 'Sedang Berjalan',
-                            'pending_qc' => 'Menunggu QC',
-                            'completed' => 'Selesai',
-                            'cancelled' => 'Dibatalkan',
-                            default => ucfirst($productionPlan->status),
-                        };
-                    @endphp
-
-                    <span class="mt-2 inline-flex rounded-full px-3 py-1 text-xs font-semibold {{ $statusStyle }}">
-                        {{ $statusText }}
-                    </span>
+                    @if($productionPlan->status === 'planned')
+                        <span class="mt-2 inline-flex rounded-full bg-teal-500/10 px-3 py-1 text-xs font-semibold text-teal-400">
+                            Direncanakan
+                        </span>
+                    @elseif($productionPlan->status === 'in_progress')
+                        <span class="mt-2 inline-flex rounded-full bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-300">
+                            Sedang Berjalan
+                        </span>
+                    @elseif($productionPlan->status === 'pending_qc')
+                        <span class="mt-2 inline-flex rounded-full bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-300">
+                            Menunggu QC
+                        </span>
+                    @elseif($productionPlan->status === 'completed')
+                        <span class="mt-2 inline-flex rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+                            Selesai
+                        </span>
+                    @elseif($productionPlan->status === 'cancelled')
+                        <span class="mt-2 inline-flex rounded-full bg-red-500/10 px-3 py-1 text-xs font-semibold text-red-300">
+                            Dibatalkan
+                        </span>
+                    @else
+                        <span class="mt-2 inline-flex rounded-full bg-zinc-800 px-3 py-1 text-xs font-semibold text-slate-400">
+                            {{ $productionPlan->status }}
+                        </span>
+                    @endif
                 </div>
 
                 @if($productionPlan->result_quantity !== null)
                     <div>
-                        <p class="text-sm text-zinc-300">Hasil Produksi</p>
-                        <p class="mt-1 text-xl font-bold text-teal-300">
-                            {{ $formatQuantity($productionPlan->result_quantity) }} Kg
+                        <p class="text-sm text-slate-500">Hasil Produksi</p>
+                        <p class="mt-1 font-semibold text-white">
+                            {{ number_format($productionPlan->result_quantity, 2, ',', '.') }} Kg
                         </p>
                     </div>
                 @endif
             </div>
         </div>
 
-        {{-- RINGKASAN STATUS --}}
-        <div class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900">
-            <div class="border-b border-zinc-800 px-6 py-4">
+        {{-- RINGKASAN PRODUKSI --}}
+        <div class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-sm">
+            <div class="border-b border-zinc-800 px-6 py-5">
                 <h2 class="text-lg font-bold text-white">Ringkasan Produksi</h2>
-                <p class="mt-1 text-sm text-zinc-300">Status tahapan produksi saat ini.</p>
+                <p class="mt-1 text-sm text-slate-400">
+                    Status tahapan produksi saat ini.
+                </p>
             </div>
 
             <div class="space-y-4 p-6">
 
-                <div class="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-800/55 p-4">
+                {{-- PENERIMAAN BAHAN BAKU --}}
+                <div class="flex flex-col gap-3 rounded-xl border border-zinc-800 bg-zinc-900/70 p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                        <p class="text-sm font-semibold text-white">Penerimaan Bahan Baku</p>
-                        <p class="mt-1 text-xs text-zinc-300">
+                        <p class="font-semibold text-white">Penerimaan Bahan Baku</p>
+                        <p class="mt-1 text-sm text-slate-400">
                             Pencatatan bahan yang dibawa petugas.
                         </p>
                     </div>
-
-                    @if($hasRequirements)
-                        <span class="rounded-full bg-emerald-900/50 px-3 py-1 text-xs font-semibold text-emerald-300">
-                            Sudah Dicatat
-                        </span>
+                    @if($requirements->isNotEmpty())
+                        <span class="shrink-0 text-sm font-semibold text-emerald-300">Sudah Dicatat</span>
                     @else
-                        <span class="rounded-full bg-amber-900/50 px-3 py-1 text-xs font-semibold text-amber-300">
-                            Belum Dicatat
-                        </span>
+                        <span class="shrink-0 text-sm font-semibold text-amber-300">Belum Dicatat</span>
                     @endif
                 </div>
 
-                <div class="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-800/55 p-4">
+                {{-- PENGELUARAN STOK --}}
+                <div class="flex flex-col gap-3 rounded-xl border border-zinc-800 bg-zinc-900/70 p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                        <p class="text-sm font-semibold text-white">Pengeluaran Stok</p>
-                        <p class="mt-1 text-xs text-zinc-300">
+                        <p class="font-semibold text-white">Pengeluaran Stok</p>
+                        <p class="mt-1 text-sm text-slate-400">
                             Pengurangan stok bahan baku berdasarkan pencatatan aktual.
                         </p>
                     </div>
-
                     @if($materialStockDeducted)
-                        <span class="rounded-full bg-emerald-900/50 px-3 py-1 text-xs font-semibold text-emerald-300">
-                            Sudah Diproses
-                        </span>
+                        <span class="shrink-0 text-sm font-semibold text-emerald-300">Sudah Diproses</span>
+                    @elseif($requirements->isNotEmpty())
+                        <span class="shrink-0 text-sm font-semibold text-amber-300">Belum Diproses</span>
                     @else
-                        <span class="rounded-full bg-zinc-800/55 px-3 py-1 text-xs font-semibold text-zinc-300">
-                            Belum Diproses
-                        </span>
+                        <span class="shrink-0 text-sm font-semibold text-slate-400">Belum Diproses</span>
                     @endif
                 </div>
 
-                <div class="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-800/55 p-4">
+                {{-- QUALITY CONTROL --}}
+                <div class="flex flex-col gap-3 rounded-xl border border-zinc-800 bg-zinc-900/70 p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                        <p class="text-sm font-semibold text-white">Quality Control</p>
-                        <p class="mt-1 text-xs text-zinc-300">
+                        <p class="font-semibold text-white">Quality Control</p>
+                        <p class="mt-1 text-sm text-slate-400">
                             Pemeriksaan hasil produksi.
                         </p>
                     </div>
-
                     @if($latestQC)
-                        <span class="rounded-full bg-emerald-900/50 px-3 py-1 text-xs font-semibold text-emerald-300">
-                            Sudah Diperiksa
-                        </span>
+                        <span class="shrink-0 text-sm font-semibold text-emerald-300">Sudah Diproses</span>
                     @elseif($productionPlan->status === 'pending_qc')
-                        <span class="rounded-full bg-amber-900/50 px-3 py-1 text-xs font-semibold text-amber-300">
-                            Menunggu QC
-                        </span>
+                        <span class="shrink-0 text-sm font-semibold text-amber-300">Menunggu QC</span>
                     @else
-                        <span class="rounded-full bg-zinc-800/55 px-3 py-1 text-xs font-semibold text-zinc-300">
-                            Belum Diproses
-                        </span>
+                        <span class="shrink-0 text-sm font-semibold text-slate-400">Belum Diproses</span>
                     @endif
                 </div>
 
-                @if($latestQC && (float) $latestQC->passed_quantity > 0)
-                    <div class="rounded-xl border border-emerald-700/60 bg-emerald-900/35 p-4">
-                        <p class="text-sm text-emerald-300">Produk masuk persediaan</p>
-                        <p class="mt-1 text-2xl font-bold text-emerald-200">
-                            {{ $formatQuantity($latestQC->passed_quantity) }} Kg
-                        </p>
-                    </div>
-                @elseif($latestQC)
-                    <div class="rounded-xl border border-red-700/60 bg-red-900/35 p-4">
-                        <p class="font-semibold text-red-200">Tidak Ada Produk Lolos QC</p>
-                        <p class="mt-1 text-sm text-red-300">
-                            Tidak ada produk yang ditambahkan ke persediaan.
-                        </p>
-                    </div>
-                @elseif($productionPlan->status === 'pending_qc')
-                    <div class="rounded-xl border border-amber-700/60 bg-amber-900/35 p-4">
-                        <p class="font-semibold text-amber-200">Menunggu Pemeriksaan QC</p>
-                        <p class="mt-1 text-sm text-amber-300">
-                            Hasil produksi belum masuk ke persediaan produk.
-                        </p>
-                    </div>
-                @endif
-
             </div>
         </div>
-
     </div>
 
-    {{-- HUBUNGI PETUGAS PRODUKSI MELALUI WHATSAPP --}}
+    {{-- KOMUNIKASI DAN KONFIRMASI WHATSAPP --}}
     @include('production-plans.partials.whatsapp-contacts')
 
-    {{-- BAHAN BAKU YANG DIBAWA PETUGAS --}}
-    <div class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900">
-
-        <div class="flex flex-col gap-4 border-b border-zinc-800 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-                <h2 class="text-lg font-bold text-white">Bahan Baku yang Dibawa Petugas</h2>
-                <p class="mt-1 text-sm text-zinc-300">
-                    Admin mencatat jenis dan jumlah aktual bahan baku yang dibawa petugas setelah tiba di lokasi produksi.
+    {{-- PANEL OPERASIONAL ADMIN --}}
+    @if($productionPlan->status === 'in_progress')
+        <section class="overflow-hidden rounded-2xl border border-teal-500/20 bg-zinc-900 shadow-sm">
+            <div class="border-b border-zinc-800 px-6 py-5">
+                <h2 class="text-lg font-bold text-white">Pengelolaan Proses Produksi</h2>
+                <p class="mt-1 text-sm text-slate-400">
+                    Admin mencatat bahan baku aktual yang dibawa petugas, kemudian mencatat hasil produksi.
                 </p>
             </div>
 
-            @if($canEdit)
-                <a href="{{ route('material-requirements.create', $productionPlan) }}"
-                   class="rounded-xl bg-teal-600 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-teal-500">
-                    + Catat Bahan Dibawa
-                </a>
-            @else
-                <button type="button"
-                        disabled
-                        title="Catatan bahan baku tidak dapat diubah setelah stok diproses."
-                        class="cursor-not-allowed rounded-xl bg-zinc-800/55 px-4 py-2.5 text-sm font-semibold text-zinc-300">
-                    + Catat Bahan Dibawa
-                </button>
-            @endif
+            <div class="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2">
+                @if(!$materialStockDeducted && !$productStockAdded)
+                    <div class="rounded-xl border border-teal-500/20 bg-teal-500/5 p-5">
+                        <p class="font-semibold text-white">1. Pencatatan Bahan Baku</p>
+                        <p class="mt-2 text-sm leading-relaxed text-slate-400">
+                            Masukkan bahan baku aktual yang dibawa petugas. Sistem akan mengurangi persediaan berdasarkan bahan yang lebih dahulu masuk.
+                        </p>
+                        <a href="{{ route('material-requirements.create', $productionPlan) }}"
+                           class="mt-4 inline-flex items-center justify-center rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-500">
+                            Input Bahan Baku
+                        </a>
+                    </div>
+                @else
+                    <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-5">
+                        <p class="font-semibold text-emerald-300">1. Bahan Baku Sudah Dicatat</p>
+                        <p class="mt-2 text-sm text-slate-400">
+                            Pengeluaran bahan baku telah dicatat. Persediaan sudah dikurangi sesuai urutan bahan yang lebih dahulu masuk.
+                        </p>
+                        <span class="mt-4 inline-flex rounded-lg bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-300">
+                            Sudah Diproses
+                        </span>
+                    </div>
+                @endif
+
+                @if($materialStockDeducted && !$productStockAdded && $productionPlan->result_quantity === null)
+                    <div class="rounded-xl border border-amber-500/20 bg-amber-500/5 p-5">
+                        <p class="font-semibold text-white">2. Input Hasil Produksi</p>
+                        <p class="mt-2 text-sm leading-relaxed text-slate-400">
+                            Setelah proses produksi selesai, masukkan jumlah produk yang berhasil dihasilkan dalam satuan Kg.
+                        </p>
+                        <form method="POST"
+                              action="{{ route('production-plans.complete', $productionPlan) }}"
+                              class="mt-4 space-y-3">
+                            @csrf
+                            @method('PATCH')
+                            <div>
+                                <label for="result_quantity" class="mb-2 block text-sm font-medium text-slate-300">
+                                    Jumlah Hasil Produksi (Kg)
+                                </label>
+                                <input id="result_quantity"
+                                       name="result_quantity"
+                                       type="number"
+                                       min="0.01"
+                                       step="0.01"
+                                       max="9999999999.99"
+                                       required
+                                       value="{{ old('result_quantity') }}"
+                                       placeholder="Contoh: 10.00"
+                                       class="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20">
+                                @error('result_quantity')
+                                    <p class="mt-2 text-sm text-red-400">{{ $message }}</p>
+                                @enderror
+                            </div>
+                            <button type="submit"
+                                    onclick="return confirm('Simpan hasil produksi dan ubah status menjadi Menunggu QC?')"
+                                    class="inline-flex w-full items-center justify-center rounded-xl bg-amber-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-amber-500">
+                                Simpan Hasil Produksi
+                            </button>
+                        </form>
+                    </div>
+                @elseif($productionPlan->result_quantity !== null)
+                    <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-5">
+                        <p class="font-semibold text-emerald-300">2. Hasil Produksi Sudah Dicatat</p>
+                        <p class="mt-2 text-sm text-slate-400">
+                            Hasil produksi sebanyak
+                            <strong class="text-white">{{ number_format((float) $productionPlan->result_quantity, 2, ',', '.') }} Kg</strong>
+                            telah dicatat dan menunggu pemeriksaan QC.
+                        </p>
+                    </div>
+                @else
+                    <div class="rounded-xl border border-zinc-700 bg-zinc-800/40 p-5">
+                        <p class="font-semibold text-slate-300">2. Input Hasil Produksi</p>
+                        <p class="mt-2 text-sm text-slate-500">
+                            Catat bahan baku terlebih dahulu sebelum memasukkan hasil produksi.
+                        </p>
+                    </div>
+                @endif
+            </div>
+        </section>
+    @endif
+
+    {{-- KEBUTUHAN BAHAN BAKU --}}
+    <div class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-sm">
+        <div class="border-b border-zinc-800 px-6 py-5">
+            <h2 class="text-lg font-bold text-white">Kebutuhan Bahan Baku</h2>
+            <p class="mt-1 text-sm text-slate-500">
+                Daftar bahan baku yang dibutuhkan dalam produksi.
+            </p>
         </div>
 
-        @if($hasRequirements)
+        @if($requirements->isNotEmpty())
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[750px] text-sm">
-                    <thead class="bg-zinc-800/80 text-[11px] uppercase tracking-wider text-slate-400">
+                <table class="w-full min-w-[650px] text-sm">
+                    <thead class="bg-zinc-950/60 text-xs uppercase tracking-wide text-slate-500">
                         <tr>
-                            <th class="px-6 py-4 text-left">Bahan Baku</th>
-                            <th class="px-6 py-4 text-left">Jumlah Dibawa</th>
-                            <th class="px-6 py-4 text-left">Stok Tersedia</th>
-                            <th class="px-6 py-4 text-left">Kekurangan</th>
-                            <th class="px-6 py-4 text-left">Status</th>
-                            <th class="px-6 py-4 text-center">Aksi</th>
+                            <th class="px-6 py-4 text-left font-semibold">Bahan Baku</th>
+                            <th class="px-6 py-4 text-left font-semibold">Kebutuhan</th>
+                            <th class="px-6 py-4 text-left font-semibold">Stok Tersedia</th>
+                            <th class="px-6 py-4 text-left font-semibold">Status</th>
                         </tr>
                     </thead>
 
-                    <tbody class="divide-y divide-zinc-800/70">
+                    <tbody class="divide-y divide-zinc-800">
                         @foreach($requirements as $requirement)
                             @php
                                 $currentStock = (float) ($requirement->rawMaterial?->stock ?? 0);
                                 $requiredQuantity = (float) $requirement->required_quantity;
-                                $shortage = max(0, $requiredQuantity - $currentStock);
-                                $isAvailable = $requirement->rawMaterial !== null
-                                    && $currentStock >= $requiredQuantity;
-                                $materialUnit = $requirement->unit
-                                    ?? $requirement->rawMaterial?->unit
-                                    ?? '';
                             @endphp
 
-                            <tr class="hover:bg-zinc-700/50">
+                            <tr class="transition hover:bg-zinc-800">
                                 <td class="px-6 py-4">
                                     <p class="font-semibold text-white">
                                         {{ $requirement->rawMaterial?->name ?? 'Bahan tidak tersedia' }}
                                     </p>
-                                    <p class="mt-1 text-xs text-zinc-300">
+                                    <p class="mt-1 text-xs text-slate-500">
                                         {{ $requirement->rawMaterial?->code ?? '-' }}
                                     </p>
                                 </td>
 
-                                <td class="px-6 py-4 font-semibold text-white">
-                                    {{ $formatQuantity($requiredQuantity) }} {{ $materialUnit }}
+                                <td class="px-6 py-4 text-slate-300">
+                                    {{ number_format($requiredQuantity, 2, ',', '.') }}
+                                    {{ $requirement->rawMaterial?->unit ?? '' }}
                                 </td>
 
-                                <td class="px-6 py-4 text-zinc-300">
-                                    {{ $formatQuantity($currentStock) }} {{ $materialUnit }}
-                                </td>
-
-                                <td class="px-6 py-4">
-                                    @if($shortage > 0)
-                                        <span class="font-semibold text-red-400">
-                                            {{ $formatQuantity($shortage) }} {{ $materialUnit }}
-                                        </span>
+                                <td class="px-6 py-4 text-slate-300">
+                                    @if($materialStockDeducted)
+                                        <span class="text-slate-500">Sudah digunakan</span>
                                     @else
-                                        <span class="text-emerald-400">-</span>
+                                        {{ number_format($currentStock, 2, ',', '.') }}
+                                        {{ $requirement->rawMaterial?->unit ?? '' }}
                                     @endif
                                 </td>
 
                                 <td class="px-6 py-4">
                                     @if($materialStockDeducted)
-                                        <span class="rounded-full bg-emerald-900/50 px-3 py-1 text-xs font-semibold text-emerald-300">
-                                            Sudah Diproses
+                                        <span class="inline-flex rounded-full bg-teal-500/10 px-3 py-1 text-xs font-semibold text-teal-400">
+                                            Sudah Digunakan
                                         </span>
-                                    @elseif($isAvailable)
-                                        <span class="rounded-full bg-emerald-900/50 px-3 py-1 text-xs font-semibold text-emerald-300">
-                                            Stok Cukup
+                                    @elseif($currentStock >= $requiredQuantity)
+                                        <span class="inline-flex rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+                                            Tersedia
                                         </span>
                                     @else
-                                        <span class="rounded-full bg-red-900/50 px-3 py-1 text-xs font-semibold text-red-300">
-                                            Stok Kurang
+                                        <span class="inline-flex rounded-full bg-red-500/10 px-3 py-1 text-xs font-semibold text-red-300">
+                                            Kurang
                                         </span>
                                     @endif
-                                </td>
-
-                                <td class="px-6 py-4">
-                                    <div class="flex items-center justify-center gap-2">
-                                        @if($canEdit)
-                                            <a href="{{ route('material-requirements.edit', $requirement) }}"
-                                               class="rounded-lg border border-teal-700/60 px-3 py-2 text-xs font-semibold text-teal-300 hover:bg-teal-950/40">
-                                                Edit
-                                            </a>
-
-                                            <form action="{{ route('material-requirements.destroy', $requirement) }}"
-                                                  method="POST"
-                                                  onsubmit="return confirm('Yakin ingin menghapus catatan bahan baku yang dibawa ini?')">
-                                                @csrf
-                                                @method('DELETE')
-
-                                                <button type="submit"
-                                                        class="rounded-lg border border-red-700/60 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-900/35">
-                                                    Hapus
-                                                </button>
-                                            </form>
-                                        @else
-                                            <button type="button"
-                                                    disabled
-                                                    title="Catatan bahan sudah terkunci karena produksi telah diproses."
-                                                    class="cursor-not-allowed rounded-lg bg-zinc-800/55 px-3 py-2 text-xs font-semibold text-zinc-300">
-                                                Terkunci
-                                            </button>
-                                        @endif
-                                    </div>
                                 </td>
                             </tr>
                         @endforeach
@@ -507,245 +400,71 @@
             </div>
 
             <div class="grid grid-cols-1 gap-4 border-t border-zinc-800 p-6 sm:grid-cols-3">
-                <div class="rounded-xl border border-zinc-800 bg-zinc-800/55 p-4">
-                    <p class="text-sm text-zinc-300">Total Bahan</p>
+                <div class="rounded-xl border border-zinc-800 bg-zinc-950/60 p-4">
+                    <p class="text-sm text-slate-500">Total Bahan</p>
                     <p class="mt-1 text-2xl font-bold text-white">
                         {{ $requirements->count() }}
                     </p>
                 </div>
 
-                <div class="rounded-xl border border-emerald-700/60 bg-emerald-900/35 p-4">
-                    <p class="text-sm text-emerald-300">
-                        {{ $materialStockDeducted ? 'Bahan Digunakan' : 'Bahan Tersedia' }}
-                    </p>
-                    <p class="mt-1 text-2xl font-bold text-emerald-200">
-                        @if($materialStockDeducted)
-                            {{ $requirements->count() }}
-                        @else
-                            {{ $requirements->filter(function ($requirement) {
-                                return $requirement->rawMaterial !== null
-                                    && (float) $requirement->rawMaterial->stock
-                                        >= (float) $requirement->required_quantity;
-                            })->count() }}
-                        @endif
+                <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4">
+                    <p class="text-sm text-emerald-300">Bahan Digunakan</p>
+                    <p class="mt-1 text-2xl font-bold text-emerald-300">
+                        {{ $materialStockDeducted ? $requirements->count() : 0 }}
                     </p>
                 </div>
 
-                <div class="rounded-xl border border-red-700/60 bg-red-900/35 p-4">
-                    <p class="text-sm text-red-300">Bahan Kurang</p>
-                    <p class="mt-1 text-2xl font-bold text-red-200">
-                        @if($materialStockDeducted)
-                            0
-                        @else
-                            {{ $requirements->filter(function ($requirement) {
-                                return $requirement->rawMaterial === null
-                                    || (float) $requirement->rawMaterial->stock
-                                        < (float) $requirement->required_quantity;
-                            })->count() }}
-                        @endif
+                <div class="rounded-xl border border-teal-500/20 bg-teal-500/10 p-4">
+                    <p class="text-sm text-teal-400">Status Pemakaian</p>
+                    <p class="mt-1 text-lg font-bold text-teal-400">
+                        {{ $materialStockDeducted ? 'Sudah Dicatat' : 'Belum Digunakan' }}
                     </p>
                 </div>
             </div>
         @else
             <div class="p-10 text-center">
-                <p class="font-semibold text-white">Belum ada bahan baku yang dicatat.</p>
-                <p class="mt-1 text-sm text-zinc-300">
-                    Setelah petugas datang membawa bahan baku, Admin dapat mencatat bahan dan jumlah aktual yang diterima.
+                <p class="font-semibold text-slate-300">
+                    Belum ada kebutuhan bahan baku.
                 </p>
-            </div>
-        @endif
-    </div>
-
-    {{-- RIWAYAT PEMAKAIAN BAHAN BAKU --}}
-    <div class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900">
-        <div class="border-b border-zinc-800 px-6 py-4">
-            <h2 class="text-lg font-bold text-white">Bahan yang Digunakan</h2>
-            <p class="mt-1 text-sm text-zinc-300">
-                Jumlah bahan baku yang sudah dipakai untuk produksi ini.
-            </p>
-        </div>
-
-        @php
-            $materialTransactions = $productionPlan->rawMaterialStockTransactions
-                ->where('type', 'out')
-                ->sortBy('created_at');
-        @endphp
-
-        @if($materialTransactions->isNotEmpty())
-            <div class="overflow-x-auto">
-                <table class="w-full min-w-[520px] text-sm">
-                    <thead class="bg-zinc-800/80 text-xs uppercase tracking-wide text-zinc-300">
-                        <tr>
-                            <th class="px-6 py-4 text-left">Tanggal</th>
-                            <th class="px-6 py-4 text-left">Nama Bahan</th>
-                            <th class="px-6 py-4 text-right">Jumlah Dipakai</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-zinc-800">
-                        @foreach($materialTransactions as $transaction)
-                            <tr class="hover:bg-zinc-800/40">
-                                <td class="px-6 py-4 text-zinc-300">
-                                    {{ $transaction->transaction_date?->format('d/m/Y') ?? '-' }}
-                                </td>
-                                <td class="px-6 py-4 font-semibold text-white">
-                                    {{ $transaction->rawMaterial?->name ?? 'Bahan tidak tersedia' }}
-                                </td>
-                                <td class="px-6 py-4 text-right font-semibold text-red-300">
-                                    {{ $formatQuantity($transaction->quantity) }}
-                                    {{ $transaction->rawMaterial?->unit ?? '' }}
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-            <div class="border-t border-zinc-800 px-6 py-3">
-                <p class="text-xs text-zinc-400">
-                    Total {{ $materialTransactions->count() }} jenis catatan pemakaian bahan.
-                </p>
-            </div>
-        @else
-            <div class="p-8 text-center">
-                <p class="font-semibold text-white">Belum ada bahan yang digunakan.</p>
-                <p class="mt-1 text-sm text-zinc-300">
-                    Catatan pemakaian akan muncul setelah bahan baku diproses.
+                <p class="mt-1 text-sm text-slate-500">
+                    Belum terdapat data kebutuhan bahan untuk produksi ini.
                 </p>
             </div>
         @endif
     </div>
 
     {{-- HASIL PRODUKSI --}}
-    <div class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900">
-        <div class="border-b border-zinc-800 px-6 py-4">
+    <div class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-sm">
+        <div class="border-b border-zinc-800 px-6 py-5">
             <h2 class="text-lg font-bold text-white">Hasil Produksi</h2>
-            <p class="mt-1 text-sm text-zinc-300">
-                Masukkan jumlah kerupuk yang berhasil dihasilkan.
+            <p class="mt-1 text-sm text-slate-500">
+                Jumlah produk yang dihasilkan dari proses produksi.
             </p>
         </div>
 
         <div class="p-6">
-            @if($productionPlan->result_quantity !== null && (float) $productionPlan->result_quantity > 0)
-                <div class="rounded-xl border border-zinc-700 bg-zinc-800/55 p-5 space-y-4">
-                    <div>
-                        <p class="font-semibold text-white">Hasil produksi telah dicatat.</p>
-                        <p class="mt-1 text-sm text-zinc-300">
-                            Pemakaian bahan baku telah dicatat. Hasil produksi selanjutnya akan melalui pemeriksaan QC.
-                        </p>
-                    </div>
-
-                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div class="rounded-xl border border-zinc-700 bg-zinc-900/70 p-4">
-                            <p class="text-sm text-zinc-300">Target Produksi Owner</p>
-                            <p class="mt-2 text-2xl font-bold text-white">
-                                {{ $formatQuantity($targetProduction) }} Kg
-                            </p>
-                        </div>
-
-                        <div class="rounded-xl border border-teal-700/60 bg-teal-950/40 p-4">
-                            <p class="text-sm text-teal-300">Hasil Produksi Aktual</p>
-                            <p class="mt-2 text-2xl font-bold text-teal-200">
-                                {{ $formatQuantity($totalProduction) }} Kg
-                            </p>
-                        </div>
-                    </div>
-
-                    @if($productionComparison)
-                        @if($productionComparison['type'] === 'equal')
-                            <div class="rounded-xl border border-emerald-700/60 bg-emerald-900/35 p-4">
-                                <p class="font-semibold text-emerald-200">
-                                    {{ $productionComparison['label'] }}
-                                </p>
-                                <p class="mt-1 text-sm text-emerald-300">
-                                    {{ $productionComparison['message'] }}
-                                </p>
-                            </div>
-                        @elseif($productionComparison['type'] === 'above')
-                            <div class="rounded-xl border border-sky-700/60 bg-sky-900/35 p-4">
-                                <p class="font-semibold text-sky-200">
-                                    {{ $productionComparison['label'] }}
-                                </p>
-                                <p class="mt-1 text-sm text-sky-300">
-                                    {{ $productionComparison['message'] }}
-                                </p>
-                            </div>
-                        @else
-                            <div class="rounded-xl border border-amber-700/60 bg-amber-900/35 p-4">
-                                <p class="font-semibold text-amber-200">
-                                    {{ $productionComparison['label'] }}
-                                </p>
-                                <p class="mt-1 text-sm text-amber-300">
-                                    {{ $productionComparison['message'] }}
-                                </p>
-                            </div>
-                        @endif
-                    @endif
-
-                    <p class="text-xs leading-relaxed text-zinc-400">
-                        Perbandingan ini hanya untuk hasil produksi terhadap target Owner. Pemeriksaan QC tetap dicatat secara terpisah berdasarkan jumlah produk yang lolos dan tidak lolos.
+            @if($productionPlan->result_quantity !== null)
+                <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-5">
+                    <p class="font-semibold text-emerald-300">
+                        Hasil produksi telah dicatat.
                     </p>
-                </div>
-
-            @elseif(!$hasRequirements)
-                <div class="rounded-xl border border-amber-700/60 bg-amber-900/35 p-5">
-                    <p class="font-semibold text-amber-200">Bahan baku yang dibawa petugas belum dicatat.</p>
-                    <p class="mt-1 text-sm text-amber-300">
-                        Catat bahan baku yang benar-benar dibawa petugas sebelum mencatat hasil produksi.
+                    <p class="mt-1 text-sm text-emerald-300">
+                        Jumlah hasil produksi tercatat sebanyak:
                     </p>
-                </div>
-
-            @elseif($canRecordResult || ($canCompleteProduction && $allMaterialsAvailable))
-                <form action="{{ route('production-plans.complete', $productionPlan) }}"
-                      method="POST"
-                      onsubmit="return confirm('Catat hasil produksi sekarang? Pastikan bahan baku yang dibawa petugas sudah dicatat.')"
-                      class="space-y-4">
-
-                    @csrf
-                    @method('PATCH')
-
-                    <div class="rounded-xl border border-teal-700 bg-teal-950/40 p-4">
-                        <p class="font-semibold text-teal-200">Pencatatan hasil produksi</p>
-                        <p class="mt-1 text-sm text-teal-300">
-                            Admin mencatat hasil berdasarkan laporan Petugas Produksi. Stok produk jadi belum bertambah sebelum QC.
-                        </p>
-                    </div>
-
-                    <div class="max-w-md">
-                        <label for="result_quantity" class="mb-2 block text-sm font-semibold text-zinc-200">
-                            Jumlah Kerupuk yang Dihasilkan (Kg)
-                        </label>
-
-                        <input type="number"
-                               id="result_quantity"
-                               name="result_quantity"
-                               value="{{ old('result_quantity', (float) ($productionPlan->result_quantity ?? 0) > 0 ? $productionPlan->result_quantity : '') }}"
-                               min="0.01"
-                               step="0.01"
-                               required
-                               class="w-full rounded-xl border-zinc-600 bg-zinc-800 text-sm text-white focus:border-teal-500 focus:ring-teal-500"
-                               placeholder="Masukkan jumlah hasil produksi">
-
-                        @error('result_quantity')
-                            <p class="mt-2 text-sm text-red-400">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <button type="submit"
-                            class="rounded-xl bg-teal-600 px-5 py-3 text-sm font-semibold text-white hover:bg-teal-500">
-                        Simpan Jumlah Hasil
-                    </button>
-                </form>
-            @elseif(!$allMaterialsAvailable)
-                <div class="rounded-xl border border-red-700/60 bg-red-900/35 p-5">
-                    <p class="font-semibold text-red-200">Stok bahan baku belum mencukupi.</p>
-                    <p class="mt-1 text-sm text-red-300">
-                        Pastikan jumlah bahan yang dibawa petugas sudah dicatat dengan benar dan stok tersedia.
+                    <p class="mt-3 text-2xl font-bold text-emerald-300">
+                        {{ number_format($productionPlan->result_quantity, 2, ',', '.') }} Kg
+                    </p>
+                    <p class="mt-2 text-sm text-emerald-300">
+                        Produk harus melalui pemeriksaan QC sebelum jumlah yang lolos ditambahkan ke stok produk jadi.
                     </p>
                 </div>
             @else
-                <div class="rounded-xl border border-zinc-800 bg-zinc-800/55 p-5">
-                    <p class="font-semibold text-zinc-200">Produksi tidak dapat diselesaikan.</p>
-                    <p class="mt-1 text-sm text-zinc-300">
-                        Status produksi saat ini: {{ $productionPlan->status }}.
+                <div class="rounded-xl border border-amber-500/20 bg-amber-500/5 p-5">
+                    <p class="font-semibold text-amber-300">
+                        Hasil produksi belum dicatat.
+                    </p>
+                    <p class="mt-1 text-sm text-amber-300">
+                        Belum ada jumlah hasil produksi yang tercatat untuk rencana ini.
                     </p>
                 </div>
             @endif
@@ -753,216 +472,195 @@
     </div>
 
     {{-- QUALITY CONTROL --}}
-    <div class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900">
-        <div class="border-b border-zinc-800 px-6 py-4">
+    <div class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-sm">
+        <div class="border-b border-zinc-800 px-6 py-5">
             <h2 class="text-lg font-bold text-white">Quality Control</h2>
-            <p class="mt-1 text-sm text-zinc-300">
-                Pemeriksaan produk sebelum masuk ke stok produk jadi.
+            <p class="mt-1 text-sm text-slate-500">
+                Hasil pemeriksaan produk sebelum masuk ke stok produk jadi.
             </p>
         </div>
 
         <div class="space-y-6 p-6">
 
+            @if(!$latestQC && $productionPlan->status === 'pending_qc' && $productionPlan->result_quantity !== null)
+                <div class="rounded-xl border border-teal-500/20 bg-teal-500/5 p-5">
+                    <h3 class="font-semibold text-white">Input Hasil Quality Control</h3>
+                    <p class="mt-1 text-sm text-slate-400">
+                        Masukkan jumlah produk yang lolos pemeriksaan. Produk gagal dihitung otomatis.
+                        Jika ada produk gagal, catatan pemeriksaan wajib diisi.
+                    </p>
+
+                    <div class="mt-4 rounded-lg border border-zinc-700 bg-zinc-950/60 p-3">
+                        <p class="text-xs text-slate-500">Total hasil produksi</p>
+                        <p class="mt-1 text-xl font-bold text-white">
+                            {{ number_format((float) $productionPlan->result_quantity, 2, ',', '.') }} Kg
+                        </p>
+                    </div>
+
+                    <form method="POST"
+                          action="{{ route('quality-controls.store', $productionPlan) }}"
+                          class="mt-5 space-y-4">
+                        @csrf
+
+                        <div>
+                            <label for="passed_quantity" class="mb-2 block text-sm font-medium text-slate-300">
+                                Jumlah Produk Lolos QC (Kg)
+                            </label>
+                            <input id="passed_quantity"
+                                   name="passed_quantity"
+                                   type="number"
+                                   min="0"
+                                   step="0.01"
+                                   max="{{ (float) $productionPlan->result_quantity }}"
+                                   required
+                                   value="{{ old('passed_quantity') }}"
+                                   placeholder="Masukkan jumlah yang lolos"
+                                   class="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20">
+                            @error('passed_quantity')
+                                <p class="mt-2 text-sm text-red-400">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div>
+                            <label for="qc_notes" class="mb-2 block text-sm font-medium text-slate-300">
+                                Catatan Pemeriksaan
+                            </label>
+                            <textarea id="qc_notes"
+                                      name="notes"
+                                      rows="3"
+                                      maxlength="2000"
+                                      placeholder="Wajib diisi jika terdapat produk yang gagal QC..."
+                                      class="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20">{{ old('notes') }}</textarea>
+                            @error('notes')
+                                <p class="mt-2 text-sm text-red-400">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <button type="submit"
+                                onclick="return confirm('Simpan hasil pemeriksaan QC? Stok produk yang lolos akan ditambahkan ke persediaan.')"
+                                class="inline-flex w-full items-center justify-center rounded-xl bg-teal-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-500">
+                            Simpan Hasil QC
+                        </button>
+                    </form>
+                </div>
+            @endif
+
             @if($latestQC)
                 @php
-                    $qcColor = match ($latestQC->status) {
-                        'sesuai' => 'emerald',
-                        'sebagian_sesuai' => 'amber',
-                        'tidak_sesuai' => 'red',
-                        default => 'zinc',
-                    };
+                    $qcIsFullyPassed = $latestQC->status === 'sesuai';
+                    $qcIsPartiallyPassed = $latestQC->status === 'sebagian_sesuai';
+
+                    $qcColor = $qcIsFullyPassed
+                        ? 'emerald'
+                        : ($qcIsPartiallyPassed ? 'amber' : 'red');
                 @endphp
 
-                <div class="rounded-xl border border-zinc-800 bg-zinc-800/55 p-5">
-                    <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="rounded-xl border p-5
+                    {{ $qcColor === 'emerald' ? 'border-emerald-500/20 bg-emerald-500/5' : '' }}
+                    {{ $qcColor === 'amber' ? 'border-amber-500/20 bg-amber-500/5' : '' }}
+                    {{ $qcColor === 'red' ? 'border-red-500/20 bg-red-500/5' : '' }}">
+
+                    <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <p class="font-semibold text-white">Hasil Pemeriksaan QC</p>
-                            <p class="mt-1 text-xs text-zinc-300">
+                            <p class="font-semibold text-white">
+                                Hasil Pemeriksaan
+                            </p>
+                            <p class="mt-1 text-sm text-slate-400">
                                 {{ $latestQC->inspected_at?->format('d/m/Y H:i') ?? '-' }}
                             </p>
                         </div>
 
                         <span class="rounded-full px-3 py-1 text-xs font-semibold
-                            {{ $qcColor === 'emerald' ? 'bg-emerald-900/50 text-emerald-300' : '' }}
-                            {{ $qcColor === 'amber' ? 'bg-amber-900/50 text-amber-300' : '' }}
-                            {{ $qcColor === 'red' ? 'bg-red-900/50 text-red-300' : '' }}
-                            {{ $qcColor === 'zinc' ? 'bg-zinc-800/55 text-zinc-300' : '' }}">
+                            {{ $qcColor === 'emerald' ? 'bg-emerald-500/10 text-emerald-300' : '' }}
+                            {{ $qcColor === 'amber' ? 'bg-amber-500/10 text-amber-300' : '' }}
+                            {{ $qcColor === 'red' ? 'bg-red-500/10 text-red-300' : '' }}">
                             {{ $latestQC->status_label }}
                         </span>
                     </div>
 
-                    <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div class="rounded-xl border border-emerald-700/60 bg-emerald-900/35 p-4">
-                            <p class="text-sm text-emerald-300">Jumlah Lolos QC</p>
-                            <p class="mt-2 text-2xl font-bold text-emerald-200">
-                                {{ $formatQuantity($latestQC->passed_quantity) }} Kg
+                    <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div class="rounded-xl bg-zinc-800/80 p-4">
+                            <p class="text-xs font-medium text-slate-500">Total Hasil</p>
+                            <p class="mt-1 text-xl font-bold text-white">
+                                {{ number_format($totalProduction, 2, ',', '.') }} Kg
                             </p>
                         </div>
 
-                        <div class="rounded-xl border border-red-700/60 bg-red-900/35 p-4">
-                            <p class="text-sm text-red-300">Jumlah Tidak Lolos QC</p>
-                            <p class="mt-2 text-2xl font-bold text-red-200">
-                                {{ $formatQuantity($latestQC->failed_quantity) }} Kg
+                        <div class="rounded-xl bg-emerald-500/10 p-4">
+                            <p class="text-xs font-medium text-emerald-300">Produk Lolos</p>
+                            <p class="mt-1 text-xl font-bold text-emerald-300">
+                                {{ number_format($latestQC->passed_quantity ?? 0, 2, ',', '.') }} Kg
+                            </p>
+                        </div>
+
+                        <div class="rounded-xl bg-red-500/10 p-4">
+                            <p class="text-xs font-medium text-red-300">Produk Gagal</p>
+                            <p class="mt-1 text-xl font-bold text-red-300">
+                                {{ number_format($latestQC->failed_quantity ?? 0, 2, ',', '.') }} Kg
                             </p>
                         </div>
                     </div>
 
                     <div class="mt-4">
-                        <p class="text-sm font-semibold text-zinc-200">Catatan Pemeriksaan</p>
-                        <p class="mt-1 whitespace-pre-line text-sm text-zinc-300">
+                        <p class="text-xs font-semibold text-slate-400">
+                            Catatan Pemeriksaan
+                        </p>
+                        <p class="mt-1 whitespace-pre-line text-sm text-slate-300">
                             {{ $latestQC->notes ?: 'Tidak ada catatan.' }}
                         </p>
                     </div>
 
-                    <p class="mt-4 text-xs text-slate-400">
+                    <p class="mt-3 text-xs text-slate-500">
                         Pemeriksa: {{ $latestQC->user?->name ?? 'Pengguna tidak tersedia' }}
                     </p>
                 </div>
 
-                @if($latestQC->status === 'sesuai')
-                    <div class="rounded-xl border border-emerald-700/60 bg-emerald-900/35 p-4">
-                        <p class="font-semibold text-emerald-200">Seluruh produk lolos QC.</p>
+                <div class="rounded-xl border p-4
+                    {{ $qcIsFullyPassed ? 'border-emerald-500/20 bg-emerald-500/5' : '' }}
+                    {{ $qcIsPartiallyPassed ? 'border-amber-500/20 bg-amber-500/5' : '' }}
+                    {{ !$qcIsFullyPassed && !$qcIsPartiallyPassed ? 'border-red-500/20 bg-red-500/5' : '' }}">
+
+                    @if($qcIsFullyPassed)
+                        <p class="font-semibold text-emerald-300">
+                            Seluruh produk lolos QC.
+                        </p>
                         <p class="mt-1 text-sm text-emerald-300">
-                            Produk yang lolos telah ditambahkan ke persediaan produk jadi.
+                            Seluruh hasil produksi berhasil ditambahkan ke stok produk jadi.
                         </p>
-                    </div>
-                @elseif($latestQC->status === 'sebagian_sesuai')
-                    <div class="rounded-xl border border-amber-700/60 bg-amber-900/35 p-4">
-                        <p class="font-semibold text-amber-200">Sebagian produk lolos QC.</p>
+                    @elseif($qcIsPartiallyPassed)
+                        <p class="font-semibold text-amber-300">
+                            Sebagian produk lolos QC.
+                        </p>
                         <p class="mt-1 text-sm text-amber-300">
-                            Hanya {{ $formatQuantity($latestQC->passed_quantity) }} Kg yang ditambahkan ke stok.
-                            Produk gagal sebanyak {{ $formatQuantity($latestQC->failed_quantity) }} Kg tidak masuk persediaan produk jadi.
+                            Hanya {{ number_format($latestQC->passed_quantity, 2, ',', '.') }} Kg yang ditambahkan ke stok.
+                            Produk gagal sebanyak {{ number_format($latestQC->failed_quantity, 2, ',', '.') }} Kg tidak masuk stok.
                         </p>
-                    </div>
-                @else
-                    <div class="rounded-xl border border-red-700/60 bg-red-900/35 p-4">
-                        <p class="font-semibold text-red-200">Seluruh produk tidak lolos QC.</p>
+                    @else
+                        <p class="font-semibold text-red-300">
+                            Seluruh produk tidak lolos QC.
+                        </p>
                         <p class="mt-1 text-sm text-red-300">
-                            Tidak ada produk yang ditambahkan ke persediaan produk jadi.
+                            Tidak ada hasil produksi yang ditambahkan ke stok produk jadi.
                         </p>
-                    </div>
-                @endif
-
-            @else
-                <div class="rounded-xl border border-amber-700/60 bg-amber-900/35 p-5">
-                    <p class="font-semibold text-amber-200">Belum ada pemeriksaan QC.</p>
-                    <p class="mt-1 text-sm text-amber-300">
-                        Hasil produksi harus diperiksa sebelum produk dapat masuk ke persediaan.
-                    </p>
+                    @endif
                 </div>
-            @endif
 
-            {{-- FORM QC --}}
-            @if($canInspect)
-                <form action="{{ route('quality-controls.store', $productionPlan) }}"
-                      method="POST"
-                      id="qualityControlForm"
-                      class="space-y-5">
-
-                    @csrf
-
-                    <div class="rounded-xl border border-teal-700 bg-teal-950/40 p-4">
-                        <p class="font-semibold text-teal-200">Form Pemeriksaan Quality Control</p>
-                        <p class="mt-1 text-sm text-teal-300">
-                            Masukkan jumlah produk yang lolos QC. Jumlah produk gagal dihitung otomatis.
-                        </p>
-                    </div>
-
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div class="rounded-xl border border-zinc-800 bg-zinc-800/55 p-4">
-                            <p class="text-sm text-zinc-300">Total Hasil Produksi</p>
-                            <p class="mt-2 text-2xl font-bold text-white">
-                                {{ $formatQuantity($productionPlan->result_quantity) }} Kg
-                            </p>
-                        </div>
-
-                        <div class="rounded-xl border border-emerald-700/60 bg-emerald-900/35 p-4">
-                            <p class="text-sm text-emerald-300">Jumlah Lolos QC</p>
-                            <p class="mt-2 text-2xl font-bold text-emerald-200" id="passedPreview">
-                                0 Kg
-                            </p>
-                        </div>
-                    </div>
-
-                    <div class="max-w-md">
-                        <label for="passed_quantity" class="mb-2 block text-sm font-semibold text-zinc-200">
-                            Jumlah Produk Lolos QC (Kg)
-                        </label>
-
-                        <input type="number"
-                               name="passed_quantity"
-                               id="passed_quantity"
-                               min="0"
-                               max="{{ $productionPlan->result_quantity }}"
-                               step="0.01"
-                               value="{{ old('passed_quantity') }}"
-                               required
-                               class="w-full rounded-xl border-zinc-600 bg-zinc-800 text-sm text-white focus:border-teal-500 focus:ring-teal-500"
-                               placeholder="Masukkan jumlah yang lolos">
-
-                        @error('passed_quantity')
-                            <p class="mt-2 text-sm text-red-400">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <div>
-                        <label for="notes" class="mb-2 block text-sm font-semibold text-zinc-200">
-                            Catatan QC
-                        </label>
-
-                        <textarea name="notes"
-                                  id="notes"
-                                  rows="4"
-                                  class="w-full rounded-xl border-zinc-600 bg-zinc-800 text-sm text-white placeholder-zinc-500 focus:border-teal-500 focus:ring-teal-500"
-                                  placeholder="Tuliskan kondisi produk, terutama jika ada produk yang tidak lolos QC...">{{ old('notes') }}</textarea>
-
-                        <p class="mt-1 text-xs text-slate-400">
-                            Catatan wajib diisi jika terdapat produk yang tidak lolos QC.
-                        </p>
-
-                        @error('notes')
-                            <p class="mt-2 text-sm text-red-400">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <div class="rounded-xl border border-amber-700/60 bg-amber-900/35 p-4">
-                        <p class="text-sm leading-relaxed text-amber-300">
-                            <strong class="text-amber-200">Perhatian:</strong>
-                            Hanya jumlah produk yang lolos QC yang akan ditambahkan ke stok produk jadi.
-                            Produk gagal tidak masuk stok.
-                        </p>
-                    </div>
-
-                    <button type="submit"
-                            onclick="return confirm('Simpan hasil pemeriksaan Quality Control?')"
-                            class="rounded-xl bg-teal-600 px-5 py-3 text-sm font-semibold text-white hover:bg-teal-500">
-                        Simpan Hasil QC
-                    </button>
-                </form>
-
-            @elseif(!$latestQC && !$productStockAdded && $productionPlan->status !== 'pending_qc')
-                <div class="rounded-xl border border-zinc-800 bg-zinc-800/55 p-4">
-                    <p class="text-sm text-zinc-300">
-                        Form pemeriksaan QC akan tersedia setelah hasil produksi dicatat.
+                {{-- RIWAYAT QC: SATU RENCANA PRODUKSI MEMILIKI SATU DATA QC --}}
+                <div class="border-t border-zinc-800 pt-6">
+                    <h3 class="text-base font-bold text-white">
+                        Riwayat Pemeriksaan
+                    </h3>
+                    <p class="mt-1 text-sm text-slate-500">
+                        Catatan pemeriksaan Quality Control untuk produksi ini.
                     </p>
-                </div>
-            @endif
 
-            {{-- RIWAYAT QC --}}
-            <div class="border-t border-zinc-800 pt-5">
-                <h3 class="text-base font-bold text-white">Riwayat Quality Control</h3>
-                <p class="mt-1 text-sm text-zinc-300">
-                    Catatan pemeriksaan Quality Control untuk produksi ini.
-                </p>
-
-                @if($latestQC)
-                    <div class="mt-4 rounded-xl border border-zinc-800 bg-zinc-800/55 p-4">
+                    <div class="mt-4 rounded-xl border border-zinc-800 p-4">
                         <div class="flex flex-wrap items-center justify-between gap-3">
                             <div>
                                 <p class="font-semibold text-white">
                                     Pemeriksaan #{{ $latestQC->id }}
                                 </p>
-                                <p class="mt-1 text-xs text-zinc-300">
+                                <p class="mt-1 text-xs text-slate-500">
                                     {{ $latestQC->inspected_at?->format('d/m/Y H:i') ?? '-' }}
                                     ·
                                     {{ $latestQC->user?->name ?? 'Pengguna tidak tersedia' }}
@@ -970,82 +668,60 @@
                             </div>
 
                             <span class="rounded-full px-3 py-1 text-xs font-semibold
-                                {{ $latestQC->status === 'sesuai' ? 'bg-emerald-900/50 text-emerald-300' : '' }}
-                                {{ $latestQC->status === 'sebagian_sesuai' ? 'bg-amber-900/50 text-amber-300' : '' }}
-                                {{ $latestQC->status === 'tidak_sesuai' ? 'bg-red-900/50 text-red-300' : '' }}">
+                                {{ $latestQC->status === 'sesuai' ? 'bg-emerald-500/10 text-emerald-300' : '' }}
+                                {{ $latestQC->status === 'sebagian_sesuai' ? 'bg-amber-500/10 text-amber-300' : '' }}
+                                {{ $latestQC->status === 'tidak_sesuai' ? 'bg-red-500/10 text-red-300' : '' }}">
                                 {{ $latestQC->status_label }}
                             </span>
                         </div>
 
                         <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <div class="rounded-lg bg-emerald-900/35 p-3">
-                                <p class="text-xs text-emerald-300">Lolos QC</p>
-                                <p class="mt-1 font-bold text-emerald-200">
-                                    {{ $formatQuantity($latestQC->passed_quantity) }} Kg
+                            <div class="rounded-lg bg-emerald-500/10 p-3">
+                                <p class="text-xs text-emerald-300">Produk Lolos</p>
+                                <p class="mt-1 font-bold text-emerald-300">
+                                    {{ $latestQC->passed_quantity !== null ? number_format($latestQC->passed_quantity, 2, ',', '.') . ' Kg' : 'Belum tercatat' }}
                                 </p>
                             </div>
 
-                            <div class="rounded-lg bg-red-900/35 p-3">
-                                <p class="text-xs text-red-300">Tidak Lolos QC</p>
-                                <p class="mt-1 font-bold text-red-200">
-                                    {{ $formatQuantity($latestQC->failed_quantity) }} Kg
+                            <div class="rounded-lg bg-red-500/10 p-3">
+                                <p class="text-xs text-red-300">Produk Gagal</p>
+                                <p class="mt-1 font-bold text-red-300">
+                                    {{ $latestQC->failed_quantity !== null ? number_format($latestQC->failed_quantity, 2, ',', '.') . ' Kg' : 'Belum tercatat' }}
                                 </p>
                             </div>
                         </div>
 
-                        <p class="mt-3 whitespace-pre-line text-sm text-zinc-300">
+                        <p class="mt-3 whitespace-pre-line text-sm text-slate-400">
                             {{ $latestQC->notes ?: 'Tidak ada catatan.' }}
                         </p>
                     </div>
-                @else
-                    <div class="mt-4 rounded-xl border border-dashed border-zinc-600 p-6 text-center">
-                        <p class="text-sm text-zinc-300">
+                </div>
+
+            @else
+                <div class="rounded-xl border border-amber-500/20 bg-amber-500/5 p-5">
+                    <p class="font-semibold text-amber-300">
+                        Belum ada pemeriksaan QC.
+                    </p>
+                    <p class="mt-1 text-sm text-amber-300">
+                        Hasil produksi belum memiliki catatan pemeriksaan kualitas.
+                    </p>
+                </div>
+
+                <div class="border-t border-zinc-800 pt-6">
+                    <h3 class="text-base font-bold text-white">
+                        Riwayat Pemeriksaan
+                    </h3>
+                    <div class="mt-4 rounded-xl border border-dashed border-zinc-700 p-6 text-center">
+                        <p class="text-sm text-slate-500">
                             Belum ada riwayat pemeriksaan QC.
                         </p>
                     </div>
-                @endif
-            </div>
+                </div>
+            @endif
 
         </div>
     </div>
 
 </div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const passedInput = document.getElementById('passed_quantity');
-    const passedPreview = document.getElementById('passedPreview');
-
-    if (!passedInput || !passedPreview) {
-        return;
-    }
-
-    const totalProduction = Number(@json((float) ($productionPlan->result_quantity ?? 0)));
-
-    function formatKg(value) {
-        return new Intl.NumberFormat('id-ID', {
-            minimumFractionDigits: 0,
-            maximumFractionDigits: 2
-        }).format(value) + ' Kg';
-    }
-
-    function updatePreview() {
-        let passed = Number(passedInput.value || 0);
-
-        if (!Number.isFinite(passed) || passed < 0) {
-            passed = 0;
-        }
-
-        if (passed > totalProduction) {
-            passed = totalProduction;
-        }
-
-        passedPreview.textContent = formatKg(passed);
-    }
-
-    passedInput.addEventListener('input', updatePreview);
-    updatePreview();
-});
-</script>
 
 @endsection

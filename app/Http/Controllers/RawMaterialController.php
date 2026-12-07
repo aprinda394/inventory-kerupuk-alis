@@ -165,7 +165,8 @@ class RawMaterialController extends Controller
     }
 
     /**
-     * Membuat bahan baku dan batch stok awal.
+     * Membuat master bahan baku baru.
+     * Stok awal selalu 0 dan tidak dapat dikirim dari form.
      */
     public function store(Request $request)
     {
@@ -174,7 +175,6 @@ class RawMaterialController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'unit' => ['required', 'string', 'max:30'],
-            'stock' => ['required', 'numeric', 'min:0', 'decimal:0,2'],
             'minimum_stock' => [
                 'required',
                 'numeric',
@@ -183,9 +183,7 @@ class RawMaterialController extends Controller
             ],
         ], [
             'name.required' => 'Nama bahan baku wajib diisi.',
-            'unit.required' => 'Satuan wajib diisi.',
-            'stock.required' => 'Stok wajib diisi.',
-            'stock.decimal' => 'Stok maksimal menggunakan dua angka desimal.',
+            'unit.required' => 'Satuan wajib dipilih.',
             'minimum_stock.required' => 'Stok minimum wajib diisi.',
             'minimum_stock.decimal' =>
                 'Stok minimum maksimal menggunakan dua angka desimal.',
@@ -203,34 +201,19 @@ class RawMaterialController extends Controller
                 );
 
                 $number++;
-            } while (RawMaterial::where('code', $code)->exists());
+            } while (
+                RawMaterial::withTrashed()
+                    ->where('code', $code)
+                    ->exists()
+            );
 
-            $rawMaterial = RawMaterial::create([
+            return RawMaterial::create([
                 'code' => $code,
                 'name' => $validated['name'],
                 'unit' => $validated['unit'],
-                'stock' => $validated['stock'],
+                'stock' => 0,
                 'minimum_stock' => $validated['minimum_stock'],
             ]);
-
-            $initialStock = round(
-                (float) $validated['stock'],
-                2
-            );
-
-            if ($initialStock > 0) {
-                RawMaterialBatch::create([
-                    'raw_material_id' => $rawMaterial->id,
-                    'batch_code' => 'OPEN-' . $rawMaterial->code,
-                    'source' => 'opening_stock',
-                    'received_date' => now()->toDateString(),
-                    'initial_quantity' => $initialStock,
-                    'remaining_quantity' => $initialStock,
-                    'notes' => 'Stok awal saat bahan baku didaftarkan.',
-                ]);
-            }
-
-            return $rawMaterial;
         });
 
         $this->notifyAdmins(
@@ -239,6 +222,8 @@ class RawMaterialController extends Controller
                 . $rawMaterial->name
                 . ' dengan kode '
                 . $rawMaterial->code
+                . '. Stok awal ditetapkan otomatis menjadi 0 '
+                . $rawMaterial->unit
                 . '.',
             route(
                 'owner.raw-materials.show',
@@ -251,9 +236,9 @@ class RawMaterialController extends Controller
             ->route('owner.raw-materials.index')
             ->with(
                 'success',
-                'Bahan baku berhasil ditambahkan dengan kode '
-                . $rawMaterial->code
-                . '. Batch stok awal juga berhasil dibuat.'
+                'Bahan baku berhasil ditambahkan dengan stok awal 0 '
+                . $rawMaterial->unit
+                . '.'
             );
     }
 
@@ -365,7 +350,8 @@ class RawMaterialController extends Controller
     }
 
     /**
-     * Memperbarui data bahan baku.
+     * Memperbarui master bahan baku dan, bila diminta,
+     * mencatat penambahan stok sebagai transaksi stok masuk.
      */
     public function update(
         Request $request,
@@ -376,33 +362,62 @@ class RawMaterialController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'unit' => ['required', 'string', 'max:30'],
-            'stock' => ['required', 'numeric', 'min:0', 'decimal:0,2'],
             'minimum_stock' => [
                 'required',
                 'numeric',
                 'min:0',
                 'decimal:0,2',
             ],
+            'additional_stock' => [
+                'nullable',
+                'numeric',
+                'min:0',
+                'decimal:0,2',
+            ],
+            'stock_note' => [
+                'nullable',
+                'string',
+                'max:1000',
+            ],
         ], [
             'name.required' => 'Nama bahan baku wajib diisi.',
-            'unit.required' => 'Satuan wajib diisi.',
-            'stock.required' => 'Stok wajib diisi.',
-            'stock.decimal' => 'Stok maksimal menggunakan dua angka desimal.',
+            'unit.required' => 'Satuan wajib dipilih.',
             'minimum_stock.required' => 'Stok minimum wajib diisi.',
             'minimum_stock.decimal' =>
                 'Stok minimum maksimal menggunakan dua angka desimal.',
+            'additional_stock.numeric' =>
+                'Jumlah penambahan stok harus berupa angka.',
+            'additional_stock.min' =>
+                'Jumlah penambahan stok tidak boleh kurang dari 0.',
+            'additional_stock.decimal' =>
+                'Jumlah penambahan stok maksimal menggunakan dua angka desimal.',
+            'stock_note.max' =>
+                'Keterangan penambahan stok maksimal 1.000 karakter.',
         ]);
+
+        $additionalStock = round(
+            (float) ($validated['additional_stock'] ?? 0),
+            2
+        );
+
+        if ($additionalStock > 0 && empty(trim($validated['stock_note'] ?? ''))) {
+            return back()
+                ->withInput()
+                ->withErrors([
+                    'stock_note' => 'Keterangan wajib diisi jika Owner menambahkan stok.',
+                ]);
+        }
 
         $oldData = [
             'name' => $rawMaterial->name,
             'unit' => $rawMaterial->unit,
-            'stock' => (float) $rawMaterial->stock,
             'minimum_stock' => (float) $rawMaterial->minimum_stock,
         ];
 
         $result = DB::transaction(function () use (
             $rawMaterial,
-            $validated
+            $validated,
+            $additionalStock
         ) {
             $material = RawMaterial::query()
                 ->lockForUpdate()
@@ -411,53 +426,70 @@ class RawMaterialController extends Controller
             $hasTransactions = $material->stockTransactions()->exists();
             $hasBatches = $material->batches()->exists();
 
-            $stockChanged = (float) $validated['stock']
-                !== (float) $material->stock;
-
             $unitChanged = $validated['unit'] !== $material->unit;
 
-            if (
-                ($hasTransactions || $hasBatches) &&
-                $unitChanged
-            ) {
-                return 'unit_locked';
+            if (($hasTransactions || $hasBatches) && $unitChanged) {
+                return [
+                    'status' => 'unit_locked',
+                ];
             }
 
-            if (
-                ($hasTransactions || $hasBatches) &&
-                $stockChanged
-            ) {
-                return 'stock_locked';
-            }
-
+            // Perubahan master tidak boleh menimpa stok berjalan.
+            // Stok hanya bertambah melalui transaksi stok masuk.
             $material->update([
                 'name' => $validated['name'],
                 'unit' => $validated['unit'],
-                'stock' => $validated['stock'],
                 'minimum_stock' => $validated['minimum_stock'],
             ]);
 
-            $newStock = round(
-                (float) $validated['stock'],
-                2
-            );
+            if ($additionalStock > 0) {
+                $currentStock = round((float) $material->stock, 2);
+                $newStock = round($currentStock + $additionalStock, 2);
 
-            if (!$hasBatches && !$hasTransactions && $newStock > 0) {
+                $transaction = StockTransaction::create([
+                    'raw_material_id' => $material->id,
+                    'user_id' => auth()->id(),
+                    'type' => 'in',
+                    'quantity' => $additionalStock,
+                    'description' => 'Penambahan stok oleh Owner. Keterangan: '
+                        . trim($validated['stock_note']),
+                    'transaction_date' => now()->toDateString(),
+                ]);
+
+                $batchCode = 'ADJ-'
+                    . now()->format('YmdHis')
+                    . '-'
+                    . $material->id
+                    . '-'
+                    . $transaction->id;
+
                 RawMaterialBatch::create([
                     'raw_material_id' => $material->id,
-                    'batch_code' => 'OPEN-' . $material->code,
-                    'source' => 'opening_stock',
+                    'batch_code' => $batchCode,
+                    'source' => 'adjustment',
                     'received_date' => now()->toDateString(),
-                    'initial_quantity' => $newStock,
-                    'remaining_quantity' => $newStock,
-                    'notes' => 'Stok awal saat data bahan baku diperbarui.',
+                    'initial_quantity' => $additionalStock,
+                    'remaining_quantity' => $additionalStock,
+                    'notes' => 'Penambahan stok oleh Owner. '
+                        . trim($validated['stock_note']),
                 ]);
+
+                $material->stock = $newStock;
+                $material->save();
             }
 
-            return 'success';
+            return [
+                'status' => 'success',
+                'material_id' => $material->id,
+                'name' => $material->name,
+                'code' => $material->code,
+                'additional_stock' => $additionalStock,
+                'unit' => $material->unit,
+                'stock_note' => trim($validated['stock_note'] ?? ''),
+            ];
         });
 
-        if ($result === 'unit_locked') {
+        if ($result['status'] === 'unit_locked') {
             return back()
                 ->withInput()
                 ->withErrors([
@@ -465,30 +497,40 @@ class RawMaterialController extends Controller
                 ]);
         }
 
-        if ($result === 'stock_locked') {
-            return back()
-                ->withInput()
-                ->withErrors([
-                    'stock' => 'Stok tidak dapat diubah melalui menu edit karena sudah memiliki batch atau riwayat transaksi. Gunakan proses penerimaan atau pencatatan stok yang sesuai.',
-                ]);
-        }
-
         $rawMaterial->refresh();
 
-        $hasChanged =
+        $masterChanged =
             $oldData['name'] !== $rawMaterial->name ||
             $oldData['unit'] !== $rawMaterial->unit ||
-            $oldData['stock'] !== (float) $rawMaterial->stock ||
             $oldData['minimum_stock'] !== (float) $rawMaterial->minimum_stock;
 
-        if ($hasChanged) {
+        if ($masterChanged || $result['additional_stock'] > 0) {
+            $message = 'Owner memperbarui data bahan baku '
+                . $rawMaterial->name
+                . ' dengan kode '
+                . $rawMaterial->code
+                . '.';
+
+            if ($result['additional_stock'] > 0) {
+                $message .= ' Stok ditambahkan sebanyak '
+                    . number_format(
+                        $result['additional_stock'],
+                        2,
+                        ',',
+                        '.'
+                    )
+                    . ' '
+                    . $result['unit']
+                    . '. Keterangan: '
+                    . $result['stock_note']
+                    . '.';
+            }
+
             $this->notifyAdmins(
-                'Master Bahan Baku Diperbarui',
-                'Owner memperbarui data bahan baku '
-                    . $rawMaterial->name
-                    . ' dengan kode '
-                    . $rawMaterial->code
-                    . '.',
+                $result['additional_stock'] > 0
+                    ? 'Data dan Stok Bahan Baku Diperbarui'
+                    : 'Master Bahan Baku Diperbarui',
+                $message,
                 route(
                     'owner.raw-materials.show',
                     $rawMaterial->id,
@@ -499,7 +541,12 @@ class RawMaterialController extends Controller
 
         return redirect()
             ->route('owner.raw-materials.index')
-            ->with('success', 'Data bahan baku berhasil diperbarui.');
+            ->with(
+                'success',
+                $result['additional_stock'] > 0
+                    ? 'Data bahan baku berhasil diperbarui dan penambahan stok berhasil dicatat sebagai transaksi stok masuk.'
+                    : 'Data bahan baku berhasil diperbarui.'
+            );
     }
 
     /**

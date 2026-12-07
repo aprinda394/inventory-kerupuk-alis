@@ -49,7 +49,7 @@
                 </div>
                 <div>
                     <h2 class="font-semibold text-white">Informasi Master Bahan Baku</h2>
-                    <p class="mt-1 text-xs text-slate-400">Kode bahan baku akan dibuat otomatis oleh sistem.</p>
+                    <p class="mt-1 text-xs text-slate-400">Kode bahan baku dibuat otomatis oleh sistem dan stok awal ditetapkan menjadi 0.</p>
                 </div>
             </div>
         </div>
@@ -75,11 +75,10 @@
                 </div>
 
                 <div>
-                    <label for="stock" class="mb-2 block text-sm font-semibold text-slate-200">Jumlah Stok Awal <span class="text-red-400">*</span></label>
-                    <input type="number" id="stock" name="stock" value="{{ old('stock', 0) }}" min="0" step="0.01" required placeholder="0.00" class="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20">
-                    <p class="mt-2 text-xs text-slate-500">Jika lebih dari nol, sistem membuat batch stok awal secara otomatis.</p>
-                    @error('stock')<p class="mt-2 text-xs text-red-400">{{ $message }}</p>@enderror
-a                </div>
+                    <label for="initial_stock" class="mb-2 block text-sm font-semibold text-slate-200">Stok Awal</label>
+                    <input type="number" id="initial_stock" value="0" min="0" step="0.01" readonly aria-readonly="true" class="w-full cursor-not-allowed rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm font-semibold text-slate-400 outline-none">
+                    <p class="mt-2 text-xs text-slate-500">Stok awal otomatis ditetapkan 0 dan tidak dapat diubah saat pendaftaran bahan baku.</p>
+                </div>
 
                 <div>
                     <label for="minimum_stock" class="mb-2 block text-sm font-semibold text-slate-200">Batas Minimum Stok <span class="text-red-400">*</span></label>
@@ -87,11 +86,12 @@ a                </div>
                     <p class="mt-2 text-xs text-slate-500">Batas untuk membantu memantau bahan baku yang perlu segera dibeli.</p>
                     @error('minimum_stock')<p class="mt-2 text-xs text-red-400">{{ $message }}</p>@enderror
                 </div>
+
             </div>
 
             <div class="mt-6 rounded-xl border border-teal-500/20 bg-teal-500/5 p-4">
                 <p class="text-sm font-semibold text-teal-300">Informasi</p>
-                <p class="mt-1 text-xs leading-relaxed text-slate-400">Penambahan master bahan baku hanya dapat dilakukan oleh Owner. Admin akan menerima notifikasi setelah bahan baku baru berhasil didaftarkan.</p>
+                <p class="mt-1 text-xs leading-relaxed text-slate-400">Penambahan master bahan baku hanya dapat dilakukan oleh Owner. Setiap bahan baku baru otomatis memiliki stok awal 0. Jika bahan baku sudah tersedia, Owner dapat mencatat penambahan stok melalui halaman edit agar tercatat sebagai transaksi stok masuk. Admin akan menerima notifikasi setelah bahan baku baru berhasil didaftarkan.</p>
             </div>
 
             <div class="mt-8 flex flex-col-reverse gap-3 border-t border-zinc-800 pt-6 sm:flex-row sm:justify-end">

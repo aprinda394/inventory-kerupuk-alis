@@ -6,7 +6,6 @@
 @php
     $hasBatches = $rawMaterial->batches()->exists();
     $hasTransactions = $rawMaterial->stockTransactions()->exists();
-    $stockLocked = $hasBatches || $hasTransactions;
     $unitLocked = $hasBatches || $hasTransactions;
 
     $currentUnit = old('unit', $rawMaterial->unit);
@@ -38,7 +37,7 @@
                         KELOLA MASTER BAHAN BAKU
                     </span>
                     <h1 class="mt-3 text-2xl font-bold tracking-tight text-white sm:text-3xl">Edit Bahan Baku</h1>
-                    <p class="mt-2 text-sm leading-relaxed text-slate-400">Perbarui identitas dan batas minimum persediaan bahan baku.</p>
+                    <p class="mt-2 text-sm leading-relaxed text-slate-400">Perbarui identitas, batas minimum, atau catat penambahan stok bahan baku.</p>
                 </div>
                 <a href="{{ route('owner.raw-materials.show', $rawMaterial) }}" class="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm font-semibold text-slate-300 transition hover:bg-zinc-800 hover:text-white">
                     <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
@@ -100,14 +99,23 @@
                 </div>
 
                 <div>
-                    <label for="stock" class="mb-2 block text-sm font-semibold text-slate-200">Jumlah Stok <span class="text-red-400">*</span></label>
-                    <input type="number" id="stock" name="stock" value="{{ old('stock', $rawMaterial->stock) }}" min="0" step="0.01" required {{ $stockLocked ? 'readonly' : '' }} class="w-full rounded-xl border border-zinc-700 {{ $stockLocked ? 'cursor-not-allowed bg-zinc-900 text-slate-400' : 'bg-zinc-950 text-white' }} px-4 py-3 text-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20">
-                    @if($stockLocked)
-                        <p class="mt-2 text-xs text-amber-400">Stok dikunci karena sudah memiliki batch atau riwayat transaksi. Perubahan stok dilakukan melalui transaksi operasional.</p>
-                    @else
-                        <p class="mt-2 text-xs text-slate-500">Belum ada batch atau transaksi. Jika stok diubah menjadi lebih dari nol, sistem membuat batch stok awal.</p>
-                    @endif
-                    @error('stock')<p class="mt-2 text-xs text-red-400">{{ $message }}</p>@enderror
+                    <label for="current_stock" class="mb-2 block text-sm font-semibold text-slate-200">Stok Saat Ini</label>
+                    <input type="text" id="current_stock" value="{{ number_format((float) $rawMaterial->stock, 2, ',', '.') . ' ' . $rawMaterial->unit }}" readonly aria-readonly="true" class="w-full cursor-not-allowed rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm font-semibold text-slate-400">
+                    <p class="mt-2 text-xs text-slate-500">Stok saat ini hanya ditampilkan dan tidak dapat diubah langsung dari master bahan baku.</p>
+                </div>
+
+                <div>
+                    <label for="additional_stock" class="mb-2 block text-sm font-semibold text-slate-200">Penambahan Stok</label>
+                    <input type="number" id="additional_stock" name="additional_stock" value="{{ old('additional_stock') }}" min="0" step="0.01" placeholder="0.00" class="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20">
+                    <p class="mt-2 text-xs text-slate-500">Kosongkan atau isi 0 jika tidak ada penambahan stok. Jumlah yang diisi akan dicatat sebagai transaksi stok masuk.</p>
+                    @error('additional_stock')<p class="mt-2 text-xs text-red-400">{{ $message }}</p>@enderror
+                </div>
+
+                <div class="md:col-span-2">
+                    <label for="stock_note" class="mb-2 block text-sm font-semibold text-slate-200">Keterangan Penambahan Stok</label>
+                    <textarea id="stock_note" name="stock_note" rows="3" maxlength="1000" placeholder="Contoh: Diberikan oleh pemilik untuk kebutuhan produksi." class="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20">{{ old('stock_note') }}</textarea>
+                    <p class="mt-2 text-xs text-slate-500">Wajib diisi jika jumlah penambahan stok lebih dari 0.</p>
+                    @error('stock_note')<p class="mt-2 text-xs text-red-400">{{ $message }}</p>@enderror
                 </div>
 
                 <div>
@@ -120,7 +128,7 @@
 
             <div class="mt-6 rounded-xl border border-teal-500/20 bg-teal-500/5 p-4">
                 <p class="text-sm font-semibold text-teal-300">Informasi perubahan</p>
-                <p class="mt-1 text-xs leading-relaxed text-slate-400">Owner dapat memperbarui identitas bahan baku dan batas minimum stok. Jika bahan baku sudah memiliki batch atau transaksi, satuan dan jumlah stok tidak dapat diubah dari halaman master agar catatan FIFO dan riwayat persediaan tetap konsisten.</p>
+                <p class="mt-1 text-xs leading-relaxed text-slate-400">Owner dapat memperbarui identitas bahan baku dan batas minimum stok. Stok saat ini tidak dapat diedit langsung. Jika Owner menambahkan stok, sistem akan mencatat transaksi stok masuk beserta batch baru, tanggal, pengguna, dan keterangan agar riwayat persediaan serta perhitungan FIFO tetap terjaga. Keterangan wajib diisi apabila jumlah penambahan stok lebih dari 0.</p>
             </div>
 
             <div class="mt-8 flex flex-col-reverse gap-3 border-t border-zinc-800 pt-6 sm:flex-row sm:justify-end">

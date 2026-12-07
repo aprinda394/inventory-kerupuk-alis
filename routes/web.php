@@ -220,9 +220,26 @@ Route::middleware(['auth', 'admin'])->group(function () {
         [ProductStockTransactionController::class, 'cancel']
     )->name('product-stock-transactions.cancel');
 
-    // Instruksi dan proses produksi Admin
-    Route::resource('production-plans', ProductionPlanController::class);
+    /*
+    |--------------------------------------------------------------------------
+    | INSTRUKSI DAN PROSES PRODUKSI ADMIN
+    |--------------------------------------------------------------------------
+    |
+    | Admin hanya dapat melihat instruksi produksi.
+    | Tidak ada akses edit, update, cancel, atau delete instruksi.
+    |
+    */
 
+    Route::resource('production-plans', ProductionPlanController::class)
+        ->only(['index', 'show']);
+
+    // Konfirmasi WhatsApp oleh Admin
+    Route::patch(
+        '/production-plans/{productionPlan}/whatsapp-sent',
+        [ProductionPlanController::class, 'markWhatsappSent']
+    )->name('production-plans.whatsapp-sent');
+
+    // Menyelesaikan pencatatan produksi
     Route::patch(
         '/production-plans/{productionPlan}/complete',
         [ProductionPlanController::class, 'complete']
@@ -342,18 +359,41 @@ Route::middleware(['auth', 'role:owner'])
             [MaterialPurchaseRequestController::class, 'review']
         )->name('purchase-requests.review');
 
-        // Pemantauan dan Instruksi Produksi
+        /*
+        |--------------------------------------------------------------------------
+        | PEMANTAUAN DAN INSTRUKSI PRODUKSI OWNER
+        |--------------------------------------------------------------------------
+        */
+
+        // Daftar instruksi produksi
         Route::get('/production', [OwnerProductionController::class, 'index'])
             ->name('production.index');
 
+        // Form tambah instruksi produksi
         Route::get('/production/create', [OwnerProductionController::class, 'create'])
             ->name('production.create');
 
+        // Simpan instruksi produksi baru
         Route::post('/production', [OwnerProductionController::class, 'store'])
             ->name('production.store');
 
-        Route::get('/production/{productionPlan}', [OwnerProductionController::class, 'show'])
-            ->name('production.show');
+        // Edit instruksi produksi oleh Owner
+        Route::put(
+            '/production/{productionPlan}',
+            [OwnerProductionController::class, 'update']
+        )->name('production.update');
+
+        // Batalkan instruksi produksi oleh Owner
+        Route::patch(
+            '/production/{productionPlan}/cancel',
+            [OwnerProductionController::class, 'cancel']
+        )->name('production.cancel');
+
+        // Detail instruksi produksi
+        Route::get(
+            '/production/{productionPlan}',
+            [OwnerProductionController::class, 'show']
+        )->name('production.show');
 
         // Riwayat Quality Control Owner
         Route::get('/quality-controls', [QualityControlController::class, 'index'])

@@ -6,7 +6,7 @@
 <div class="space-y-5">
 
     {{-- HEADER --}}
-    <section class="relative overflow-hidden rounded-2xl border border-zinc-800 bg-gradient-to-br from-zinc-900 via-zinc-900 to-teal-950/40 p-5 sm:p-6">
+    <section class="relative overf  low-hidden rounded-2xl border border-zinc-800 bg-gradient-to-br from-zinc-900 via-zinc-900 to-teal-950/40 p-5 sm:p-6">
         <div class="absolute -right-12 -top-16 h-48 w-48 rounded-full bg-teal-500/5 blur-3xl"></div>
 
         <div class="relative">
@@ -76,7 +76,7 @@
         </div>
 
         <div class="rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-            <p class="text-xs text-slate-400">Pengajuan Aktif</p>
+            <p class="text-xs text-slate-400">Belum Selesai</p>
             <p class="mt-2 text-2xl font-bold text-sky-400">
                 {{ number_format($totalActive) }}
             </p>
@@ -115,62 +115,59 @@
     {{-- DAFTAR PENGAJUAN --}}
     <section class="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900">
 
-        {{-- JUDUL DAN PENCARIAN --}}
-        <div class="border-b border-zinc-800 p-4 sm:p-5">
-            <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        {{-- JUDUL, PENCARIAN, DAN FILTER --}}
+        <div class="space-y-5 border-b border-zinc-800 p-5 sm:p-6">
 
-                <div>
-                    <h2 class="text-base font-bold text-white">
-                        Daftar Pengajuan
-                    </h2>
-                    <p class="mt-1 text-xs text-slate-500">
-                        Seluruh pengajuan pembelian bahan baku.
-                    </p>
+            <div>
+                <h2 class="text-lg font-bold text-white">
+                    Daftar Pengajuan
+                </h2>
+                <p class="mt-1 text-sm text-slate-400">
+                    Cari dan pantau seluruh pengajuan pembelian bahan baku.
+                </p>
+            </div>
+
+            {{-- PENCARIAN --}}
+            <form action="{{ route('purchase-requests.index') }}"
+                  method="GET"
+                  class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+
+                <input type="hidden" name="status" value="{{ $status }}">
+
+                <div class="min-w-0">
+                    <input
+                        type="text"
+                        name="search"
+                        value="{{ request('search') }}"
+                        placeholder="Cari kode pengajuan, pengaju, atau bahan baku..."
+                        aria-label="Cari pengajuan pembelian"
+                        class="block h-12 w-full min-w-0 rounded-xl border border-zinc-700 bg-zinc-950 px-4 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/10"
+                    >
                 </div>
 
-                <form action="{{ route('purchase-requests.index') }}"
-                      method="GET"
-                      class="flex w-full flex-col gap-2 sm:flex-row lg:max-w-xl">
+                <button type="submit"
+                        class="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-teal-500 px-6 text-sm font-semibold text-zinc-950 transition hover:bg-teal-400">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                         aria-hidden="true">
+                        <circle cx="11" cy="11" r="8" stroke-width="2"/>
+                        <path stroke-linecap="round" stroke-width="2" d="m21 21-4.35-4.35"/>
+                    </svg>
+                    Cari
+                </button>
 
-                    <input type="hidden" name="status" value="{{ $status }}">
-
-                    <div class="relative flex-1">
-                        <svg class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
-                             fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <circle cx="11" cy="11" r="8" stroke-width="2"/>
-                            <path stroke-linecap="round" stroke-width="2"
-                                  d="m21 21-4.35-4.35"/>
-                        </svg>
-
-                        <input
-                            type="text"
-                            name="search"
-                            value="{{ request('search') }}"
-                            placeholder="Cari kode, pengaju, atau bahan baku..."
-                            class="w-full rounded-lg border border-zinc-700 bg-zinc-950 py-2.5 pl-9 pr-3 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-teal-500"
-                        >
-                    </div>
-
-                    <button type="submit"
-                            class="rounded-lg bg-teal-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-teal-400">
-                        Cari
-                    </button>
-
-                    @if(request('search'))
-                        <a href="{{ route('purchase-requests.index', ['status' => $status]) }}"
-                           class="rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-center text-sm font-medium text-slate-300 hover:bg-zinc-700">
-                            Reset
-                        </a>
-                    @endif
-                </form>
-
-            </div>
+                @if(request('search'))
+                    <a href="{{ route('purchase-requests.index', ['status' => $status]) }}"
+                       class="inline-flex h-12 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 px-5 text-sm font-medium text-slate-300 transition hover:bg-zinc-700">
+                        Reset
+                    </a>
+                @endif
+            </form>
 
             {{-- FILTER STATUS --}}
             @php
                 $filters = [
                     'all' => 'Semua',
-                    'active' => 'Aktif',
+                    'active' => 'Belum Selesai',
                     'pending' => 'Menunggu',
                     'approved' => 'Disetujui',
                     'rejected' => 'Ditolak',
@@ -178,44 +175,50 @@
                 ];
             @endphp
 
-            <div class="mt-4 flex flex-wrap gap-2">
-                @foreach($filters as $key => $label)
-                    <a href="{{ route('purchase-requests.index', array_filter([
-                        'status' => $key,
-                        'search' => request('search'),
-                    ], fn ($value) => $value !== null && $value !== '')) }}"
-                       class="rounded-lg border px-3 py-1.5 text-xs font-semibold transition
-                       {{ $status === $key
-                            ? 'border-teal-500/40 bg-teal-500/10 text-teal-300'
-                            : 'border-zinc-700 bg-zinc-950 text-slate-400 hover:border-teal-500/30 hover:text-white' }}">
-                        {{ $label }}
-                    </a>
-                @endforeach
+            <div class="space-y-2">
+                <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Filter status
+                </p>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    @foreach($filters as $key => $label)
+                        <a href="{{ route('purchase-requests.index', array_filter([
+                            'status' => $key,
+                            'search' => request('search'),
+                        ], fn ($value) => $value !== null && $value !== '')) }}"
+                           class="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border px-4 py-2 text-xs font-semibold transition
+                           {{ $status === $key
+                                ? 'border-teal-500/40 bg-teal-500/10 text-teal-300'
+                                : 'border-zinc-700 bg-zinc-950 text-slate-400 hover:border-teal-500/30 hover:text-white' }}">
+                            {{ $label }}
+                        </a>
+                    @endforeach
+                </div>
             </div>
         </div>
 
         {{-- TABEL UTAMA --}}
         <div class="w-full overflow-x-auto">
-            <table class="w-full table-fixed text-left text-sm">
+            <table class="w-full min-w-[1120px] table-fixed text-left text-sm">
 
                 <thead class="bg-zinc-950/80 text-[11px] uppercase tracking-wider text-slate-500">
                     <tr>
-                        <th class="w-[19%] px-4 py-3 font-semibold">
+                        <th class="w-[19%] px-5 py-4 font-semibold">
                             Kode / Tanggal
                         </th>
-                        <th class="w-[27%] px-4 py-3 font-semibold">
+                        <th class="w-[25%] px-5 py-4 font-semibold">
                             Bahan Baku
                         </th>
-                        <th class="w-[15%] px-4 py-3 font-semibold">
+                        <th class="w-[14%] px-5 py-4 font-semibold">
                             Pengaju
                         </th>
-                        <th class="w-[15%] px-4 py-3 font-semibold">
+                        <th class="w-[16%] px-5 py-4 font-semibold">
                             Petugas
                         </th>
-                        <th class="w-[14%] px-4 py-3 font-semibold">
+                        <th class="w-[16%] px-5 py-4 font-semibold">
                             Status
                         </th>
-                        <th class="w-[10%] px-4 py-3 text-center font-semibold">
+                        <th class="w-[10%] px-5 py-4 text-center font-semibold">
                             Aksi
                         </th>
                     </tr>
@@ -230,29 +233,24 @@
                                 'pending' => [
                                     'label' => 'Menunggu',
                                     'class' => 'border-amber-500/20 bg-amber-500/10 text-amber-300',
-                                    'dot' => 'bg-amber-400',
                                 ],
                                 'approved' => [
                                     'label' => 'Disetujui',
                                     'class' => 'border-emerald-500/20 bg-emerald-500/10 text-emerald-300',
-                                    'dot' => 'bg-emerald-400',
                                 ],
                                 'rejected' => [
                                     'label' => 'Ditolak',
                                     'class' => 'border-red-500/20 bg-red-500/10 text-red-300',
-                                    'dot' => 'bg-red-400',
                                 ],
                                 'completed' => [
                                     'label' => 'Selesai',
                                     'class' => 'border-violet-500/20 bg-violet-500/10 text-violet-300',
-                                    'dot' => 'bg-violet-400',
                                 ],
                             ];
 
                             $currentStatus = $statusConfig[$purchaseRequest->status] ?? [
                                 'label' => ucfirst($purchaseRequest->status),
                                 'class' => 'border-zinc-700 bg-zinc-800 text-slate-300',
-                                'dot' => 'bg-slate-400',
                             ];
 
                             $materialNames = $purchaseRequest->items
@@ -269,8 +267,8 @@
                         <tr class="transition hover:bg-zinc-800/30">
 
                             {{-- KODE --}}
-                            <td class="px-4 py-3.5 align-middle">
-                                <p class="truncate font-semibold text-white">
+                            <td class="px-5 py-4 align-middle">
+                                <p class="break-words font-semibold leading-5 text-white">
                                     {{ $purchaseRequest->request_code }}
                                 </p>
                                 <p class="mt-1 text-xs text-slate-500">
@@ -279,7 +277,7 @@
                             </td>
 
                             {{-- BAHAN BAKU --}}
-                            <td class="px-4 py-3.5 align-middle">
+                            <td class="px-5 py-4 align-middle">
                                 <p class="truncate text-sm text-slate-200"
                                    title="{{ $purchaseRequest->items->map(fn ($item) => $item->rawMaterial->name ?? 'Bahan baku')->implode(', ') }}">
                                     {{ $materialNames ?: 'Tidak ada rincian' }}
@@ -297,14 +295,14 @@
                             </td>
 
                             {{-- PENGAJU --}}
-                            <td class="px-4 py-3.5 align-middle">
+                            <td class="px-5 py-4 align-middle">
                                 <p class="truncate text-sm font-medium text-slate-200">
                                     {{ $purchaseRequest->requestedBy->name ?? '-' }}
                                 </p>
                             </td>
 
                             {{-- PETUGAS --}}
-                            <td class="px-4 py-3.5 align-middle">
+                            <td class="px-5 py-4 align-middle">
                                 <p class="truncate text-sm text-slate-300">
                                     {{ $purchaseRequest->contact_name ?: '-' }}
                                 </p>
@@ -316,21 +314,39 @@
                             </td>
 
                             {{-- STATUS --}}
-                            <td class="px-4 py-3.5 align-middle">
-                                <span class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold {{ $currentStatus['class'] }}">
-                                    <span class="h-1.5 w-1.5 rounded-full {{ $currentStatus['dot'] }}"></span>
-                                    {{ $currentStatus['label'] }}
+                            <td class="px-5 py-4 align-middle">
+                                @php
+                                    $statusLabel = match ($purchaseRequest->status) {
+                                        'pending' => 'Menunggu',
+                                        'approved' => 'Disetujui',
+                                        'rejected' => 'Ditolak',
+                                        'completed' => 'Selesai',
+                                        default => ucfirst(str_replace('_', ' ', $purchaseRequest->status)),
+                                    };
+
+                                    $statusStyle = match ($purchaseRequest->status) {
+                                        'pending' => 'border-amber-500/20 bg-amber-500/10 text-amber-300',
+                                        'approved' => 'border-emerald-500/20 bg-emerald-500/10 text-emerald-300',
+                                        'rejected' => 'border-red-500/20 bg-red-500/10 text-red-300',
+                                        'completed' => 'border-violet-500/20 bg-violet-500/10 text-violet-300',
+                                        default => 'border-zinc-700 bg-zinc-800 text-slate-300',
+                                    };
+
+                                @endphp
+
+                                <span class="inline-flex items-center whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold {{ $statusStyle }}">
+                                    {{ $statusLabel }}
                                 </span>
 
                                 @if(in_array($purchaseRequest->status, ['approved', 'completed']))
-                                    <p class="mt-1.5 text-[11px] {{ $purchaseRequest->whatsapp_sent_at ? 'text-emerald-400' : 'text-slate-500' }}">
+                                    <p class="mt-2 text-xs leading-4 {{ $purchaseRequest->whatsapp_sent_at ? 'text-emerald-400' : 'text-slate-500' }}">
                                         {{ $purchaseRequest->whatsapp_sent_at ? 'WhatsApp terkirim' : 'WhatsApp belum dikirim' }}
                                     </p>
                                 @endif
                             </td>
 
                             {{-- AKSI --}}
-                            <td class="px-3 py-3.5 text-center align-middle">
+                            <td class="px-5 py-4 text-center align-middle">
                                 <a href="{{ route('purchase-requests.show', $purchaseRequest) }}"
                                    title="Lihat detail"
                                    class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-teal-500/20 bg-teal-500/10 text-teal-300 transition hover:border-teal-500/50 hover:bg-teal-500/20">
