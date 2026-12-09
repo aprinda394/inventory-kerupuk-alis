@@ -220,6 +220,12 @@ Route::middleware(['auth', 'admin'])->group(function () {
         [ProductStockTransactionController::class, 'cancel']
     )->name('product-stock-transactions.cancel');
 
+    // Pengembalian produk rusak dari transaksi distribusi
+    Route::patch(
+        '/product-stock-transactions/{productStockTransaction}/return',
+        [ProductStockTransactionController::class, 'returnProduct']
+    )->name('product-stock-transactions.return');
+
     /*
     |--------------------------------------------------------------------------
     | INSTRUKSI DAN PROSES PRODUKSI ADMIN

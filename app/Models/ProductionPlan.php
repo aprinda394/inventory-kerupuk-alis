@@ -17,6 +17,7 @@ class ProductionPlan extends Model
     protected $fillable = [
         'product_id',
         'user_id',
+        'material_purchase_contact_id',
         'planned_product_name',
         'planned_product_unit',
         'production_code',
@@ -53,6 +54,17 @@ class ProductionPlan extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Petugas produksi yang menerima instruksi.
+     */
+    public function productionContact(): BelongsTo
+    {
+        return $this->belongsTo(
+            MaterialPurchaseContact::class,
+            'material_purchase_contact_id'
+        );
     }
 
     /**

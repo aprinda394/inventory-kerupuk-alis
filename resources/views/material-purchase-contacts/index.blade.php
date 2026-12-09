@@ -6,7 +6,7 @@
 <div class="space-y-7">
 
     {{-- HEADER KONTAK PETUGAS --}}
-    <section class="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 shadow-xl sm:p-7">
+    <section class="rounded-2xl border border-zinc-800 bg-gradient-to-br from-zinc-900 via-zinc-900 to-teal-950/40 p-5 shadow-xl sm:p-7">
         <div class="mb-5 flex items-center gap-2 text-sm text-slate-500">
             <a href="{{ route('dashboard') }}" class="transition hover:text-teal-400">
                 Dashboard
@@ -57,76 +57,65 @@
         </div>
     @endif
 
-    {{-- RINGKASAN KONTAK --}}
-    <section class="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 shadow-xl sm:p-6">
-        <div class="mb-5">
-            <h2 class="text-lg font-bold text-white">
-                Ringkasan Kontak
-            </h2>
-            <p class="mt-1 text-sm text-slate-400">
-                Informasi keseluruhan kontak petugas dalam sistem.
-            </p>
+    {{-- RINGKASAN KONTAK - GAYA DASHBOARD ADMIN --}}
+    <section>
+        <div class="mb-4">
+            <h2 class="text-lg font-bold text-white">Ringkasan Kontak</h2>
+            <p class="mt-1 text-sm text-slate-400">Informasi keseluruhan kontak petugas dalam sistem.</p>
         </div>
 
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-
-            {{-- TOTAL KONTAK --}}
-            <div class="relative overflow-hidden rounded-2xl border border-zinc-700/70 bg-zinc-950/70 p-5">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-sm text-slate-400">Total Kontak</p>
-                        <p class="mt-3 text-3xl font-bold text-white">
-                            {{ $totalContacts }}
-                        </p>
-                        <p class="mt-1 text-xs text-teal-400">
-                            Seluruh petugas terdaftar
-                        </p>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div class="relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 p-5 shadow-lg transition duration-300 hover:-translate-y-1 hover:border-teal-500/50 hover:shadow-teal-950/20">
+                <div class="absolute -right-5 -top-5 h-24 w-24 rounded-full bg-teal-500/5"></div>
+                <div class="relative flex items-center justify-between gap-4">
+                    <div class="min-w-0">
+                        <p class="text-sm font-medium text-slate-400">Total Kontak</p>
+                        <p class="mt-4 text-3xl font-bold tracking-tight text-white">{{ $totalContacts }}</p>
+                        <p class="mt-2 text-xs font-medium text-teal-400">Seluruh petugas terdaftar</p>
                     </div>
-
-                    <span class="flex h-12 w-12 items-center justify-center rounded-xl border border-teal-500/20 bg-teal-500/10 text-2xl">
-                        👥
-                    </span>
+                    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-teal-500/20 bg-teal-500/10 text-2xl text-teal-400">👥</span>
                 </div>
+                <div class="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-teal-600 to-transparent"></div>
             </div>
 
-            {{-- KONTAK AKTIF --}}
-            <div class="relative overflow-hidden rounded-2xl border border-zinc-700/70 bg-zinc-950/70 p-5">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-sm text-slate-400">Kontak Aktif</p>
-                        <p class="mt-3 text-3xl font-bold text-emerald-400">
-                            {{ $totalActiveContacts }}
-                        </p>
-                        <p class="mt-1 text-xs text-emerald-400">
-                            Kontak siap digunakan
-                        </p>
+            <div class="relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 p-5 shadow-lg transition duration-300 hover:-translate-y-1 hover:border-emerald-500/50 hover:shadow-emerald-950/20">
+                <div class="absolute -right-5 -top-5 h-24 w-24 rounded-full bg-emerald-500/5"></div>
+                <div class="relative flex items-center justify-between gap-4">
+                    <div class="min-w-0">
+                        <p class="text-sm font-medium text-slate-400">Kontak Aktif</p>
+                        <p class="mt-4 text-3xl font-bold tracking-tight text-emerald-400">{{ $totalActiveContacts }}</p>
+                        <p class="mt-2 text-xs font-medium text-emerald-400">Kontak siap digunakan</p>
                     </div>
-
-                    <span class="flex h-12 w-12 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-2xl">
-                        ✓
-                    </span>
+                    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-2xl font-bold text-emerald-400">✓</span>
                 </div>
+                <div class="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-emerald-600 to-transparent"></div>
             </div>
 
-            {{-- PENGAJUAN AKTIF --}}
-            <div class="relative overflow-hidden rounded-2xl border border-zinc-700/70 bg-zinc-950/70 p-5">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-sm text-slate-400">Pengajuan Pembelian Aktif</p>
-                        <p class="mt-3 text-3xl font-bold text-amber-400">
-                            {{ $totalActiveRequests }}
-                        </p>
-                        <p class="mt-1 text-xs text-amber-400">
-                            Pengajuan masih berjalan
-                        </p>
+            <div class="relative overflow-hidden rounded-2xl border border-amber-500/20 bg-zinc-900 p-5 shadow-lg transition duration-300 hover:-translate-y-1 hover:border-amber-500/50 hover:shadow-amber-950/20">
+                <div class="absolute -right-5 -top-5 h-24 w-24 rounded-full bg-amber-500/5"></div>
+                <div class="relative flex items-center justify-between gap-4">
+                    <div class="min-w-0">
+                        <p class="text-sm font-medium text-slate-400">Pengajuan Pembelian Aktif</p>
+                        <p class="mt-4 text-3xl font-bold tracking-tight text-amber-400">{{ $totalActiveRequests }}</p>
+                        <p class="mt-2 text-xs font-medium text-amber-400">Pengajuan masih berjalan</p>
                     </div>
-
-                    <span class="flex h-12 w-12 items-center justify-center rounded-xl border border-amber-500/20 bg-amber-500/10 text-2xl">
-                        📋
-                    </span>
+                    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-amber-500/20 bg-amber-500/10 text-2xl text-amber-400">📋</span>
                 </div>
+                <div class="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-amber-500 to-transparent"></div>
             </div>
 
+            <div class="relative overflow-hidden rounded-2xl border border-sky-500/20 bg-zinc-900 p-5 shadow-lg transition duration-300 hover:-translate-y-1 hover:border-sky-500/50 hover:shadow-sky-950/20">
+                <div class="absolute -right-5 -top-5 h-24 w-24 rounded-full bg-sky-500/5"></div>
+                <div class="relative flex items-center justify-between gap-4">
+                    <div class="min-w-0">
+                        <p class="text-sm font-medium text-slate-400">Produksi Berjalan</p>
+                        <p class="mt-4 text-3xl font-bold tracking-tight text-sky-400">{{ $totalActiveProductionPlans }}</p>
+                        <p class="mt-2 text-xs font-medium text-sky-400">Instruksi sedang dikerjakan</p>
+                    </div>
+                    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-sky-500/20 bg-sky-500/10 text-2xl text-sky-400">🏭</span>
+                </div>
+                <div class="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-sky-500 to-transparent"></div>
+            </div>
         </div>
     </section>
 
@@ -158,35 +147,35 @@
             {{-- PENCARIAN BAHAN BAKU --}}
             <form action="{{ route('material-purchase-contacts.index') }}"
                   method="GET"
-                  class="mt-5 flex flex-col gap-2 sm:flex-row">
-
-                <div class="relative flex-1">
-                    <svg class="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500"
-                         fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <circle cx="11" cy="11" r="8" stroke-width="2"/>
-                        <path stroke-linecap="round" stroke-width="2" d="m21 21-4.35-4.35"/>
-                    </svg>
-
+                  role="search"
+                  class="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
+                <div class="min-w-0 flex-1">
+                    <label for="search_bahan_baku" class="sr-only">Cari kontak petugas bahan baku</label>
                     <input
-                        type="text"
+                        id="search_bahan_baku"
+                        type="search"
                         name="search_bahan_baku"
                         value="{{ $bahanBakuSearch }}"
                         placeholder="Cari nama atau nomor WhatsApp petugas bahan baku..."
-                        class="w-full rounded-xl border border-zinc-700 bg-zinc-950 py-3 pl-11 pr-4 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/10"
+                        class="block w-full min-w-0 rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/10"
                     >
                 </div>
-
-                <button type="submit"
-                        class="rounded-xl bg-teal-500 px-5 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-teal-400">
-                    Cari
-                </button>
-
-                @if($bahanBakuSearch)
-                    <a href="{{ route('material-purchase-contacts.index', ['search_produksi' => $produksiSearch]) }}"
-                       class="rounded-xl border border-zinc-700 bg-zinc-800 px-5 py-3 text-center text-sm font-semibold text-slate-300 transition hover:bg-zinc-700">
-                        Reset
-                    </a>
-                @endif
+                <div class="flex shrink-0 items-center gap-2">
+                    <button type="submit"
+                            class="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl bg-teal-500 px-5 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-teal-400 sm:flex-none">
+                        <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="11" cy="11" r="8" stroke-width="2" />
+                            <path stroke-linecap="round" stroke-width="2" d="m21 21-4.35-4.35" />
+                        </svg>
+                        Cari
+                    </button>
+                    @if($bahanBakuSearch)
+                        <a href="{{ route('material-purchase-contacts.index', ['search_produksi' => $produksiSearch]) }}"
+                           class="inline-flex min-h-[46px] flex-1 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 px-5 py-3 text-sm font-semibold text-slate-300 transition hover:bg-zinc-700 sm:flex-none">
+                            Reset
+                        </a>
+                    @endif
+                </div>
             </form>
         </div>
 
@@ -316,35 +305,35 @@
             {{-- PENCARIAN PRODUKSI --}}
             <form action="{{ route('material-purchase-contacts.index') }}"
                   method="GET"
-                  class="mt-5 flex flex-col gap-2 sm:flex-row">
-
-                <div class="relative flex-1">
-                    <svg class="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500"
-                         fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <circle cx="11" cy="11" r="8" stroke-width="2"/>
-                        <path stroke-linecap="round" stroke-width="2" d="m21 21-4.35-4.35"/>
-                    </svg>
-
+                  role="search"
+                  class="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
+                <div class="min-w-0 flex-1">
+                    <label for="search_produksi" class="sr-only">Cari kontak petugas produksi</label>
                     <input
-                        type="text"
+                        id="search_produksi"
+                        type="search"
                         name="search_produksi"
                         value="{{ $produksiSearch }}"
                         placeholder="Cari nama atau nomor WhatsApp petugas produksi..."
-                        class="w-full rounded-xl border border-zinc-700 bg-zinc-950 py-3 pl-11 pr-4 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/10"
+                        class="block w-full min-w-0 rounded-xl border border-zinc-700 bg-zinc-950 px-4 py-3 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/10"
                     >
                 </div>
-
-                <button type="submit"
-                        class="rounded-xl bg-teal-500 px-5 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-teal-400">
-                    Cari
-                </button>
-
-                @if($produksiSearch)
-                    <a href="{{ route('material-purchase-contacts.index', ['search_bahan_baku' => $bahanBakuSearch]) }}"
-                       class="rounded-xl border border-zinc-700 bg-zinc-800 px-5 py-3 text-center text-sm font-semibold text-slate-300 transition hover:bg-zinc-700">
-                        Reset
-                    </a>
-                @endif
+                <div class="flex shrink-0 items-center gap-2">
+                    <button type="submit"
+                            class="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl bg-teal-500 px-5 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-teal-400 sm:flex-none">
+                        <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="11" cy="11" r="8" stroke-width="2" />
+                            <path stroke-linecap="round" stroke-width="2" d="m21 21-4.35-4.35" />
+                        </svg>
+                        Cari
+                    </button>
+                    @if($produksiSearch)
+                        <a href="{{ route('material-purchase-contacts.index', ['search_bahan_baku' => $bahanBakuSearch]) }}"
+                           class="inline-flex min-h-[46px] flex-1 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 px-5 py-3 text-sm font-semibold text-slate-300 transition hover:bg-zinc-700 sm:flex-none">
+                            Reset
+                        </a>
+                    @endif
+                </div>
             </form>
         </div>
 
@@ -355,6 +344,7 @@
                         <th class="px-6 py-4">No.</th>
                         <th class="px-6 py-4">Nama Petugas</th>
                         <th class="px-6 py-4">Nomor WhatsApp</th>
+                        <th class="px-6 py-4">Aktivitas Produksi</th>
                         <th class="px-6 py-4">Status</th>
                         <th class="px-6 py-4 text-center">Aksi</th>
                     </tr>
@@ -373,6 +363,20 @@
 
                             <td class="px-6 py-4 text-slate-300">
                                 {{ $contact->whatsapp_number }}
+                            </td>
+
+                            <td class="px-6 py-4">
+                                @if($contact->active_production_plans_count > 0)
+                                    <span class="inline-flex items-center gap-2 rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-300">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
+                                        Sedang Produksi
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center gap-2 rounded-full border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-semibold text-slate-400">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-zinc-500"></span>
+                                        Tidak Ada Produksi
+                                    </span>
+                                @endif
                             </td>
 
                             <td class="px-6 py-4">
@@ -410,7 +414,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-6 py-12 text-center">
+                            <td colspan="6" class="px-6 py-12 text-center">
                                 <div class="text-3xl">🏭</div>
                                 <p class="mt-3 font-semibold text-white">
                                     Belum Ada Kontak Petugas Produksi

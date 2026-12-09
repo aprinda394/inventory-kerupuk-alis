@@ -142,7 +142,7 @@
                                 <a href="{{ $whatsappUrl }}"
                                    target="_blank"
                                    rel="noopener noreferrer"
-                                   onclick="document.getElementById('whatsapp-confirm-{{ $productionPlan->id }}').classList.remove('hidden')"
+                                   onclick="document.getElementById('production-contact-id-{{ $productionPlan->id }}').value = '{{ $contact->id }}'; document.getElementById('whatsapp-confirm-{{ $productionPlan->id }}').classList.remove('hidden')"
                                    class="flex w-full items-center justify-center gap-3 rounded-xl bg-[#16a34a] px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-emerald-950/30 transition duration-200 hover:bg-[#15803d] hover:shadow-emerald-900/40 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 focus:ring-offset-zinc-900">
 
                                     <svg xmlns="http://www.w3.org/2000/svg"
@@ -271,9 +271,13 @@
                     <p class="text-sm font-bold text-amber-300">Konfirmasi WhatsApp</p>
                     <p class="mt-1 text-xs leading-relaxed text-zinc-300">Setelah pesan benar-benar dikirim melalui WhatsApp, tekan tombol konfirmasi berikut.</p>
                 </div>
-                <form method="POST" action="{{ route('production-plans.whatsapp-sent', $productionPlan) }}" onsubmit="return confirm('Apakah instruksi produksi sudah benar-benar dikirim melalui WhatsApp?');">
+                <form method="POST" action="{{ route('production-plans.whatsapp-sent', $productionPlan) }}" onsubmit="return confirm('Apakah instruksi produksi sudah benar-benar dikirim melalui WhatsApp kepada petugas yang dipilih?');">
                     @csrf
                     @method('PATCH')
+                    <input type="hidden"
+                           name="production_contact_id"
+                           id="production-contact-id-{{ $productionPlan->id }}"
+                           value="">
                     <button type="submit" class="inline-flex w-full items-center justify-center rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-emerald-500 sm:w-auto">
                         Konfirmasi WhatsApp Sudah Dikirim
                     </button>

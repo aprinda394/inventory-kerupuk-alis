@@ -116,6 +116,7 @@ class ProductionPlanController extends Controller
     {
         $productionPlan->load([
             'product',
+            'productionContact',
             'materialRequirements.rawMaterial',
             'qualityControls.user',
             'rawMaterialStockTransactions.rawMaterial',
@@ -169,9 +170,20 @@ class ProductionPlanController extends Controller
      * Konfirmasi manual setelah Admin benar-benar mengirim pesan melalui WhatsApp.
      * Pembukaan WhatsApp saja tidak mengubah status produksi.
      */
-    public function markWhatsappSent(ProductionPlan $productionPlan)
+    public function markWhatsappSent(Request $request, ProductionPlan $productionPlan)
     {
-        $result = DB::transaction(function () use ($productionPlan) {
+        $validated = $request->validate([
+            'production_contact_id' => [
+                'required',
+                'integer',
+                'exists:material_purchase_contacts,id',
+            ],
+        ], [
+            'production_contact_id.required' => 'Pilih Petugas Produksi terlebih dahulu.',
+            'production_contact_id.exists' => 'Kontak Petugas Produksi tidak ditemukan.',
+        ]);
+
+        $result = DB::transaction(function () use ($productionPlan, $validated) {
             $plan = ProductionPlan::whereKey($productionPlan->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -186,6 +198,19 @@ class ProductionPlanController extends Controller
                 ]);
             }
 
+            $contact = MaterialPurchaseContact::query()
+                ->whereKey($validated['production_contact_id'])
+                ->where('contact_type', 'produksi')
+                ->where('is_active', true)
+                ->first();
+
+            if (!$contact) {
+                throw ValidationException::withMessages([
+                    'production_contact_id' => 'Petugas yang dipilih tidak aktif atau bukan Petugas Produksi.',
+                ]);
+            }
+
+            $plan->material_purchase_contact_id = $contact->id;
             $plan->whatsapp_sent_at = now();
             $plan->status = 'in_progress';
             $plan->save();
@@ -194,6 +219,7 @@ class ProductionPlanController extends Controller
                 'id' => $plan->id,
                 'production_code' => $plan->production_code,
                 'product_name' => $plan->planned_product_name,
+                'contact_name' => $contact->name,
             ];
         });
 
@@ -202,13 +228,14 @@ class ProductionPlanController extends Controller
             'Admin telah mengonfirmasi bahwa instruksi produksi ' .
                 $result['production_code'] . ' untuk produk ' .
                 $result['product_name'] .
-                ' telah dikirim melalui WhatsApp kepada petugas. Status produksi sekarang Sedang Berjalan.',
+                ' telah dikirim melalui WhatsApp kepada Petugas Produksi ' .
+                $result['contact_name'] . '. Status produksi sekarang Sedang Berjalan.',
             route('owner.production.show', $result['id'], false)
         );
 
         return redirect()
             ->route('production-plans.show', $result['id'])
-            ->with('success', 'Pengiriman instruksi WhatsApp telah dikonfirmasi. Status produksi berubah menjadi Sedang Berjalan.');
+            ->with('success', 'Pengiriman instruksi WhatsApp kepada ' . $result['contact_name'] . ' telah dikonfirmasi. Status produksi berubah menjadi Sedang Berjalan.');
     }
 
     /**

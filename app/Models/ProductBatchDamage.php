@@ -15,6 +15,8 @@ class ProductBatchDamage extends Model
         'reason',
         'description',
         'damage_date',
+        'source',
+        'returned_from_transaction_id',
     ];
 
     protected function casts(): array
@@ -25,6 +27,9 @@ class ProductBatchDamage extends Model
         ];
     }
 
+    /**
+     * Batch produk yang mengalami kerusakan.
+     */
     public function batch(): BelongsTo
     {
         return $this->belongsTo(
@@ -33,11 +38,48 @@ class ProductBatchDamage extends Model
         );
     }
 
+    /**
+     * User yang mencatat kerusakan.
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /**
+     * Transaksi distribusi asal produk yang dikembalikan.
+     */
+    public function returnedFromTransaction(): BelongsTo
+    {
+        return $this->belongsTo(
+            ProductStockTransaction::class,
+            'returned_from_transaction_id'
+        );
+    }
+
+    /**
+     * Menentukan apakah kerusakan berasal dari pengembalian.
+     */
+    public function isReturnedProduct(): bool
+    {
+        return $this->source === 'return';
+    }
+
+    /**
+     * Label sumber kerusakan.
+     */
+    public function getSourceLabelAttribute(): string
+    {
+        return match ($this->source) {
+            'return' => 'Pengembalian Distribusi',
+            'manual' => 'Pencatatan Manual',
+            default => 'Tidak diketahui',
+        };
+    }
+
+    /**
+     * Label alasan kerusakan.
+     */
     public function getReasonLabelAttribute(): string
     {
         return match ($this->reason) {

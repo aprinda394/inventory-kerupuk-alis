@@ -37,6 +37,20 @@
         && ! $isCancelled
         && $withinCancellationPeriod
         && $hasBatchAllocations;
+
+    $hasReturned = $hasReturned ?? false;
+    $withinReturnPeriod = $withinReturnPeriod ?? (
+        $createdAt ? $createdAt->gte(now()->subDays(14)) : false
+    );
+    $canReturn = $canReturn ?? (
+        $isOut
+        && ! $isCancelled
+        && ! $hasReturned
+        && $withinReturnPeriod
+        && $hasBatchAllocations
+    );
+
+    $returnDamageRecords = $returnDamageRecords ?? collect();
 @endphp
 
 <div class="mx-auto w-full max-w-3xl space-y-6">
@@ -422,6 +436,133 @@
             <p class="mt-1 text-sm text-zinc-400">
                 Transaksi ini tidak memiliki rincian alokasi batch karena dibuat sebelum fitur alokasi batch diterapkan.
                 Oleh karena itu, stok batch asal tidak dapat dikembalikan secara otomatis.
+            </p>
+        </div>
+    @endif
+
+    {{-- PENGEMBALIAN PRODUK --}}
+    @if ($hasReturned)
+        <div class="overflow-hidden rounded-xl border border-amber-500/20 bg-[#18181b] shadow-sm">
+            <div class="border-b border-amber-500/20 bg-amber-500/5 px-5 py-4 sm:px-6">
+                <h2 class="text-base font-semibold text-amber-400">Pengembalian Produk Sudah Dicatat</h2>
+                <p class="mt-1 text-sm text-zinc-400">
+                    Transaksi ini sudah memiliki catatan pengembalian. Satu transaksi hanya dapat dikembalikan satu kali.
+                </p>
+            </div>
+            <div class="space-y-3 p-5 sm:p-6">
+                @foreach ($returnDamageRecords as $damage)
+                    <div class="rounded-lg border border-zinc-700 bg-[#111114] p-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-sm font-semibold text-zinc-200">
+                                {{ $damage->damage_code }}
+                            </span>
+                            <span class="text-sm font-bold text-amber-400">
+                                {{ number_format((float) $damage->quantity, 2, ',', '.') }} Kg
+                            </span>
+                        </div>
+                        <p class="mt-1 text-sm text-zinc-400">
+                            Batch: {{ $damage->batch->batch_code ?? ('#' . $damage->product_batch_id) }}
+                        </p>
+                        <p class="mt-1 text-sm text-zinc-400">
+                            Alasan:
+                            {{ $damage->reason_label ?? str_replace('_', ' ', $damage->reason) }}
+                        </p>
+                        @if ($damage->description)
+                            <p class="mt-1 text-sm text-zinc-500">{{ $damage->description }}</p>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @elseif ($canReturn)
+        <div class="overflow-hidden rounded-xl border border-amber-500/20 bg-[#18181b] shadow-sm">
+            <div class="border-b border-amber-500/20 bg-amber-500/5 px-5 py-4 sm:px-6">
+                <h2 class="text-base font-semibold text-amber-400">Pengembalian Produk</h2>
+                <p class="mt-1 text-sm text-zinc-400">
+                    Catat produk yang dikembalikan karena remuk, melempem, rusak, atau tidak layak jual.
+                    Pengembalian dapat dilakukan sebagian atau seluruh jumlah distribusi, maksimal satu kali
+                    dan dalam 14 hari sejak transaksi dibuat. Produk akan masuk ke catatan kerusakan, bukan stok layak jual.
+                </p>
+            </div>
+
+            <form action="{{ route('product-stock-transactions.return', $productStockTransaction) }}"
+                  method="POST"
+                  onsubmit="return confirm('Simpan pengembalian produk ini? Pengembalian hanya dapat dicatat satu kali untuk transaksi ini.');"
+                  class="space-y-4 p-5 sm:p-6">
+                @csrf
+                @method('PATCH')
+
+                <div>
+                    <label for="return_quantity" class="mb-1.5 block text-sm font-semibold text-zinc-200">
+                        Jumlah Produk Dikembalikan (Kg) <span class="text-red-400">*</span>
+                    </label>
+                    <input id="return_quantity"
+                           name="return_quantity"
+                           type="number"
+                           min="0.01"
+                           max="{{ number_format($stockQuantity, 2, '.', '') }}"
+                           step="0.01"
+                           required
+                           value="{{ old('return_quantity') }}"
+                           placeholder="Contoh: 3.00"
+                           class="w-full rounded-lg border border-zinc-700 bg-[#111114] px-3 py-2.5 text-sm text-zinc-200 outline-none transition placeholder:text-zinc-600 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/10 @error('return_quantity') border-red-500 @enderror">
+                    <p class="mt-1.5 text-xs text-zinc-500">
+                        Jumlah distribusi: {{ number_format($stockQuantity, 2, ',', '.') }} Kg.
+                        Jumlah pengembalian tidak boleh melebihi jumlah distribusi.
+                    </p>
+                    @error('return_quantity')
+                        <p class="mt-1.5 text-sm text-red-400">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div>
+                    <label for="return_reason" class="mb-1.5 block text-sm font-semibold text-zinc-200">
+                        Alasan Pengembalian <span class="text-red-400">*</span>
+                    </label>
+                    <select id="return_reason"
+                            name="return_reason"
+                            required
+                            class="w-full rounded-lg border border-zinc-700 bg-[#111114] px-3 py-2.5 text-sm text-zinc-200 outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/10 @error('return_reason') border-red-500 @enderror">
+                        <option value="">Pilih alasan pengembalian</option>
+                        <option value="stale" @selected(old('return_reason') === 'stale')>Melempem atau tidak renyah</option>
+                        <option value="moldy" @selected(old('return_reason') === 'moldy')>Berjamur</option>
+                        <option value="damaged_packaging" @selected(old('return_reason') === 'damaged_packaging')>Kemasan rusak</option>
+                        <option value="unfit_for_sale" @selected(old('return_reason') === 'unfit_for_sale')>Tidak layak dijual</option>
+                        <option value="other" @selected(old('return_reason') === 'other')>Lainnya</option>
+                    </select>
+                    @error('return_reason')
+                        <p class="mt-1.5 text-sm text-red-400">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div>
+                    <label for="return_description" class="mb-1.5 block text-sm font-semibold text-zinc-200">
+                        Keterangan Tambahan
+                    </label>
+                    <textarea id="return_description"
+                              name="return_description"
+                              rows="3"
+                              maxlength="2000"
+                              placeholder="Tuliskan keterangan kondisi produk yang dikembalikan (opsional)..."
+                              class="w-full rounded-lg border border-zinc-700 bg-[#111114] px-3 py-2.5 text-sm text-zinc-200 outline-none transition placeholder:text-zinc-600 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/10 @error('return_description') border-red-500 @enderror">{{ old('return_description') }}</textarea>
+                    @error('return_description')
+                        <p class="mt-1.5 text-sm text-red-400">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div class="flex justify-end border-t border-zinc-700 pt-4">
+                    <button type="submit"
+                            class="inline-flex items-center justify-center gap-2 rounded-lg bg-amber-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2 focus:ring-offset-[#18181b]">
+                        Simpan Pengembalian
+                    </button>
+                </div>
+            </form>
+        </div>
+    @elseif ($isOut && ! $isCancelled && ! $withinReturnPeriod && $hasBatchAllocations)
+        <div class="rounded-xl border border-amber-500/20 bg-amber-500/5 p-5">
+            <p class="text-sm font-semibold text-amber-400">Batas Pengembalian Telah Berakhir</p>
+            <p class="mt-1 text-sm text-zinc-400">
+                Pengembalian produk hanya dapat dicatat maksimal 14 hari sejak transaksi distribusi dibuat.
             </p>
         </div>
     @endif

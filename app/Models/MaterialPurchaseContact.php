@@ -39,6 +39,17 @@ class MaterialPurchaseContact extends Model
     }
 
     /**
+     * Relasi dengan instruksi produksi.
+     */
+    public function productionPlans(): HasMany
+    {
+        return $this->hasMany(
+            ProductionPlan::class,
+            'material_purchase_contact_id'
+        );
+    }
+
+    /**
      * Mengambil nama jenis petugas.
      */
     public function getContactTypeLabelAttribute(): string

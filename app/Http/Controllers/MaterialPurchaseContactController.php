@@ -57,15 +57,14 @@ class MaterialPurchaseContactController extends Controller
     }
 
     /**
-     * Status instruksi/proses produksi yang masih berjalan.
-     * Kontak produksi dipilih dari halaman detail produksi dan belum
-     * disimpan sebagai relasi pada production_plans. Karena itu,
-     * pemeriksaan dilakukan terhadap seluruh instruksi produksi aktif.
+     * Memeriksa apakah kontak tertentu sedang ditugaskan pada produksi.
+     * Hanya status in_progress yang dihitung sebagai sedang produksi.
      */
-    private function hasActiveProductionPlans(): bool
+    private function hasActiveProductionPlans(int $contactId): bool
     {
         return ProductionPlan::query()
-            ->whereIn('status', ['planned', 'in_progress', 'pending_qc'])
+            ->where('material_purchase_contact_id', $contactId)
+            ->where('status', 'in_progress')
             ->exists();
     }
 
@@ -93,7 +92,13 @@ class MaterialPurchaseContactController extends Controller
             ->paginate(5, ['*'], 'bahan_baku_page')
             ->withQueryString();
 
-        $produksiContacts = MaterialPurchaseContact::where('contact_type', 'produksi')
+        $produksiContacts = MaterialPurchaseContact::query()
+            ->withCount([
+                'productionPlans as active_production_plans_count' => function ($query) {
+                    $query->where('status', 'in_progress');
+                },
+            ])
+            ->where('contact_type', 'produksi')
             ->when($produksiSearch, function ($query) use ($produksiSearch) {
                 $query->where(function ($q) use ($produksiSearch) {
                     $q->where('name', 'like', "%{$produksiSearch}%")
@@ -111,6 +116,11 @@ class MaterialPurchaseContactController extends Controller
             ['pending', 'approved']
         )->count();
 
+        $totalActiveProductionPlans = ProductionPlan::where(
+            'status',
+            'in_progress'
+        )->count();
+
         return view('material-purchase-contacts.index', compact(
             'bahanBakuContacts',
             'produksiContacts',
@@ -118,7 +128,8 @@ class MaterialPurchaseContactController extends Controller
             'produksiSearch',
             'totalContacts',
             'totalActiveContacts',
-            'totalActiveRequests'
+            'totalActiveRequests',
+            'totalActiveProductionPlans'
         ));
     }
 
@@ -243,7 +254,7 @@ class MaterialPurchaseContactController extends Controller
 
             if (
                 in_array('produksi', [$oldType, $newType], true) &&
-                $this->hasActiveProductionPlans()
+                $this->hasActiveProductionPlans($materialPurchaseContact->id)
             ) {
                 return back()
                     ->withInput()
@@ -304,7 +315,7 @@ class MaterialPurchaseContactController extends Controller
 
             if (
                 $contact->contact_type === 'produksi' &&
-                $this->hasActiveProductionPlans()
+                $this->hasActiveProductionPlans($contact->id)
             ) {
                 return [
                     'deleted' => false,

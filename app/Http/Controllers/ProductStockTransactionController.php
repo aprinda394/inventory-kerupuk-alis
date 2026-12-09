@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\ProductBatchAllocation;
+use App\Models\ProductBatchDamage;
 use App\Models\ProductStockTransaction;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -51,6 +52,49 @@ class ProductStockTransactionController extends Controller
             ->orderByDesc('id')
             ->paginate(10)
             ->withQueryString();
+
+        /*
+         * Ambil catatan pengembalian produk rusak untuk transaksi
+         * pada halaman ini. Pengembalian tetap ditampilkan terpisah
+         * dari status masa berlaku transaksi.
+         */
+        $transactionIds = $transactions->getCollection()->pluck('id');
+
+        $returnDamageByTransaction = ProductBatchDamage::query()
+            ->whereIn('returned_from_transaction_id', $transactionIds)
+            ->get()
+            ->groupBy('returned_from_transaction_id');
+
+        $transactions->getCollection()->transform(function ($transaction) use ($returnDamageByTransaction) {
+            $returnRecords = $returnDamageByTransaction->get(
+                $transaction->id,
+                collect()
+            );
+
+            $transaction->setAttribute(
+                'returned_damage_quantity',
+                round((float) $returnRecords->sum('quantity'), 2)
+            );
+
+            $transaction->setAttribute(
+                'has_returned_product',
+                $returnRecords->isNotEmpty()
+            );
+
+            /*
+             * Masa aktif pada tabel mengikuti batas pengembalian 14 hari.
+             * Pembatalan tetap memiliki batas tersendiri, yaitu 24 jam,
+             * dan divalidasi kembali oleh method cancel().
+             */
+            $transaction->setAttribute(
+                'is_within_distribution_period',
+                $transaction->type === 'out'
+                    && $transaction->created_at !== null
+                    && $transaction->created_at->gte(now()->subDays(14))
+            );
+
+            return $transaction;
+        });
 
         $totalTransactions = ProductStockTransaction::count();
 
@@ -346,9 +390,244 @@ class ProductStockTransactionController extends Controller
             'allocations.batch',
         ]);
 
+        $returnDamageRecords = ProductBatchDamage::with('batch')
+            ->where('returned_from_transaction_id', $productStockTransaction->id)
+            ->orderBy('id')
+            ->get();
+
+        $hasReturned = $returnDamageRecords->isNotEmpty();
+
+        $withinReturnPeriod = $productStockTransaction->created_at
+            && $productStockTransaction->created_at->gte(now()->subDays(14));
+
+        $canReturn = $productStockTransaction->type === 'out'
+            && !$productStockTransaction->is_cancelled
+            && !$hasReturned
+            && $withinReturnPeriod
+            && $productStockTransaction->allocations->isNotEmpty();
+
         return view('product-stock-transactions.show', compact(
-            'productStockTransaction'
+            'productStockTransaction',
+            'returnDamageRecords',
+            'hasReturned',
+            'withinReturnPeriod',
+            'canReturn'
         ));
+    }
+
+    /**
+     * Mencatat pengembalian produk sebagai kerusakan.
+     *
+     * Pengembalian hanya dapat dilakukan satu kali dalam 14 hari
+     * sejak transaksi distribusi dibuat. Jumlah dapat sebagian
+     * atau seluruhnya. Stok tidak diubah karena sudah berkurang
+     * pada saat distribusi dan barang kembali tidak layak jual.
+     */
+    public function returnProduct(
+        Request $request,
+        ProductStockTransaction $productStockTransaction
+    ) {
+        $validated = $request->validate([
+            'return_quantity' => [
+                'required',
+                'numeric',
+                'gt:0',
+                'decimal:0,2',
+            ],
+            'return_reason' => [
+                'required',
+                'in:stale,moldy,damaged_packaging,unfit_for_sale,other',
+            ],
+            'return_description' => [
+                'nullable',
+                'string',
+                'max:2000',
+            ],
+        ], [
+            'return_quantity.required' => 'Jumlah produk yang dikembalikan wajib diisi.',
+            'return_quantity.numeric' => 'Jumlah pengembalian harus berupa angka.',
+            'return_quantity.gt' => 'Jumlah pengembalian harus lebih dari 0.',
+            'return_quantity.decimal' => 'Jumlah maksimal menggunakan 2 angka di belakang koma.',
+            'return_reason.required' => 'Pilih alasan pengembalian.',
+            'return_reason.in' => 'Alasan pengembalian tidak valid.',
+            'return_description.max' => 'Keterangan maksimal 2.000 karakter.',
+        ]);
+
+        $returnResult = DB::transaction(function () use (
+            $productStockTransaction,
+            $validated
+        ) {
+            $transaction = ProductStockTransaction::query()
+                ->whereKey($productStockTransaction->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($transaction->type !== 'out') {
+                throw ValidationException::withMessages([
+                    'return_quantity' => 'Hanya transaksi distribusi yang dapat menerima pengembalian.',
+                ]);
+            }
+
+            if ($transaction->is_cancelled) {
+                throw ValidationException::withMessages([
+                    'return_quantity' => 'Transaksi yang sudah dibatalkan tidak dapat menerima pengembalian.',
+                ]);
+            }
+
+            if (
+                !$transaction->created_at ||
+                $transaction->created_at->lt(now()->subDays(14))
+            ) {
+                throw ValidationException::withMessages([
+                    'return_quantity' => 'Batas pengembalian produk adalah 14 hari sejak transaksi distribusi dibuat.',
+                ]);
+            }
+
+            $alreadyReturned = ProductBatchDamage::query()
+                ->where('returned_from_transaction_id', $transaction->id)
+                ->exists();
+
+            if ($alreadyReturned) {
+                throw ValidationException::withMessages([
+                    'return_quantity' => 'Pengembalian untuk transaksi ini sudah pernah dicatat. Satu transaksi hanya dapat dikembalikan satu kali.',
+                ]);
+            }
+
+            $returnQuantity = round((float) $validated['return_quantity'], 2);
+            $distributedQuantity = round((float) $transaction->stock_quantity, 2);
+
+            if ($returnQuantity <= 0 || $returnQuantity > $distributedQuantity) {
+                throw ValidationException::withMessages([
+                    'return_quantity' => 'Jumlah pengembalian tidak boleh melebihi jumlah distribusi '
+                        . number_format($distributedQuantity, 2, ',', '.') . ' Kg.',
+                ]);
+            }
+
+            $allocations = ProductBatchAllocation::query()
+                ->where('product_stock_transaction_id', $transaction->id)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            if ($allocations->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'return_quantity' => 'Rincian batch asal tidak tersedia sehingga pengembalian tidak dapat dicatat.',
+                ]);
+            }
+
+            $allocatedTotal = round((float) $allocations->sum('quantity'), 2);
+
+            if (abs($allocatedTotal - $distributedQuantity) > 0.001) {
+                throw ValidationException::withMessages([
+                    'return_quantity' => 'Jumlah alokasi batch tidak sesuai dengan jumlah distribusi. Pengembalian tidak dapat diproses.',
+                ]);
+            }
+
+            $reasonLabels = [
+                'stale' => 'Melempem atau tidak renyah',
+                'moldy' => 'Berjamur',
+                'damaged_packaging' => 'Kemasan rusak',
+                'unfit_for_sale' => 'Tidak layak dijual',
+                'other' => 'Lainnya',
+            ];
+
+            $remainingReturn = $returnQuantity;
+            $createdDamageCodes = [];
+
+            foreach ($allocations as $allocation) {
+                if ($remainingReturn <= 0) {
+                    break;
+                }
+
+                $batch = ProductBatch::query()
+                    ->whereKey($allocation->product_batch_id)
+                    ->first();
+
+                if (!$batch || (int) $batch->product_id !== (int) $transaction->product_id) {
+                    throw ValidationException::withMessages([
+                        'return_quantity' => 'Data batch asal tidak sesuai dengan produk transaksi.',
+                    ]);
+                }
+
+                $damageQuantity = min(
+                    round((float) $allocation->quantity, 2),
+                    $remainingReturn
+                );
+
+                if ($damageQuantity <= 0) {
+                    continue;
+                }
+
+                do {
+                    $damageCode = 'RSK-' . now()->format('Ymd') . '-' . Str::upper(Str::random(6));
+                } while (ProductBatchDamage::where('damage_code', $damageCode)->exists());
+
+                $description = 'Pengembalian dari distribusi '
+                    . ($transaction->transaction_code ?? '#' . $transaction->id)
+                    . '. Produk dikembalikan dan dicatat sebagai kerusakan.';
+
+                if (!empty($validated['return_description'])) {
+                    $description .= ' Keterangan: ' . trim($validated['return_description']);
+                }
+
+                ProductBatchDamage::create([
+                    'product_batch_id' => $batch->id,
+                    'user_id' => Auth::id(),
+                    'damage_code' => $damageCode,
+                    'quantity' => $damageQuantity,
+                    'reason' => $validated['return_reason'],
+                    'description' => $description,
+                    'damage_date' => now()->toDateString(),
+                    'source' => 'return',
+                    'returned_from_transaction_id' => $transaction->id,
+                ]);
+
+                $createdDamageCodes[] = $damageCode;
+
+                $remainingReturn = round(
+                    $remainingReturn - $damageQuantity,
+                    2
+                );
+            }
+
+            if ($remainingReturn > 0.001) {
+                throw ValidationException::withMessages([
+                    'return_quantity' => 'Jumlah pengembalian tidak dapat dipetakan ke batch distribusi.',
+                ]);
+            }
+
+            return [
+                'transaction_id' => $transaction->id,
+                'transaction_code' => $transaction->transaction_code,
+                'product_id' => $transaction->product_id,
+                'product_name' => $transaction->product?->name ?? 'Produk',
+                'return_quantity' => $returnQuantity,
+                'reason' => $reasonLabels[$validated['return_reason']],
+                'damage_codes' => $createdDamageCodes,
+            ];
+        });
+
+        $this->notifyOwners(
+            'Pengembalian Produk Dicatat',
+            'Pengembalian produk ' . $returnResult['product_name']
+                . ' dari distribusi '
+                . ($returnResult['transaction_code'] ?? '#' . $returnResult['transaction_id'])
+                . ' sebanyak '
+                . number_format($returnResult['return_quantity'], 2, ',', '.')
+                . ' Kg telah dicatat sebagai kerusakan produk. Alasan: '
+                . $returnResult['reason']
+                . '.',
+            route('owner.products.show', $returnResult['product_id'], false)
+        );
+
+        return redirect()
+            ->route('product-stock-transactions.show', $productStockTransaction)
+            ->with(
+                'success',
+                'Pengembalian sebanyak '
+                    . number_format($returnResult['return_quantity'], 2, ',', '.')
+                    . ' Kg berhasil dicatat ke Kerusakan Produk Jadi. Stok layak jual tidak berubah.'
+            );
     }
 
     /**
@@ -387,6 +666,16 @@ class ProductStockTransactionController extends Controller
             if ($transaction->is_cancelled) {
                 throw ValidationException::withMessages([
                     'cancellation_reason' => 'Transaksi ini sudah dibatalkan sebelumnya.',
+                ]);
+            }
+
+            if (
+                ProductBatchDamage::query()
+                    ->where('returned_from_transaction_id', $transaction->id)
+                    ->exists()
+            ) {
+                throw ValidationException::withMessages([
+                    'cancellation_reason' => 'Transaksi yang sudah memiliki catatan pengembalian produk tidak dapat dibatalkan.',
                 ]);
             }
 

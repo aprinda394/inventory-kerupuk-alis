@@ -284,7 +284,7 @@
 
         {{-- TABEL --}}
         <div class="w-full overflow-x-auto">
-            <table class="w-full min-w-[1250px] border-collapse">
+            <table class="w-full min-w-[1400px] border-collapse">
 
                 <thead class="border-b border-zinc-800 bg-zinc-950/70">
                     <tr>
@@ -296,6 +296,7 @@
                         <th class="px-5 py-4 text-right text-[10px] font-semibold uppercase tracking-wide text-slate-500">Jumlah Transaksi</th>
                         <th class="px-5 py-4 text-right text-[10px] font-semibold uppercase tracking-wide text-slate-500">Perubahan Stok</th>
                         <th class="px-5 py-4 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500">Dicatat Oleh</th>
+                        <th class="px-5 py-4 text-center text-[10px] font-semibold uppercase tracking-wide text-slate-500">Pengembalian Rusak</th>
                         <th class="px-5 py-4 text-center text-[10px] font-semibold uppercase tracking-wide text-slate-500">Status</th>
                         <th class="px-5 py-4 text-center text-[10px] font-semibold uppercase tracking-wide text-slate-500">Aksi</th>
                     </tr>
@@ -384,10 +385,28 @@
                                 {{ $transaction->user?->name ?? '-' }}
                             </td>
 
-                            {{-- STATUS --}}
+                            {{-- PENGEMBALIAN PRODUK RUSAK --}}
+                            <td class="whitespace-nowrap px-5 py-5 text-center">
+                                @if($transaction->type === 'out' && $transaction->has_returned_product)
+                                    <span class="inline-flex rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1 text-[10px] font-semibold text-amber-300">
+                                        Sudah Dicatat
+                                    </span>
+                                    <p class="mt-2 text-[10px] font-semibold tabular-nums text-amber-200">
+                                        {{ number_format((float) $transaction->returned_damage_quantity, 2, ',', '.') }} Kg
+                                    </p>
+                                @elseif($transaction->type === 'out')
+                                    <span class="inline-flex rounded-full border border-zinc-700 bg-zinc-800 px-3 py-1 text-[10px] font-semibold text-slate-400">
+                                        Belum Ada
+                                    </span>
+                                @else
+                                    <span class="text-[10px] text-slate-500">Tidak berlaku</span>
+                                @endif
+                            </td>
+
+                            {{-- STATUS MASA BERLAKU TRANSAKSI --}}
                             <td class="whitespace-nowrap px-5 py-5 text-center">
                                 @if($transaction->is_cancelled)
-                                    <span class="inline-flex rounded-full border border-zinc-600 bg-zinc-700/50 px-3 py-1 text-[10px] font-semibold text-zinc-300">
+                                    <span class="inline-flex rounded-full border border-red-500/20 bg-red-500/10 px-3 py-1 text-[10px] font-semibold text-red-300">
                                         Dibatalkan
                                     </span>
 
@@ -397,10 +416,27 @@
                                             {{ $transaction->cancellation_reason }}
                                         </p>
                                     @endif
-                                @else
+                                @elseif($transaction->type === 'in')
+                                    <span class="inline-flex rounded-full border border-zinc-600 bg-zinc-700/50 px-3 py-1 text-[10px] font-semibold text-zinc-300">
+                                        Selesai
+                                    </span>
+                                    <p class="mt-2 text-[10px] text-slate-500">
+                                        Barang masuk hasil produksi
+                                    </p>
+                                @elseif($transaction->is_within_distribution_period)
                                     <span class="inline-flex rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-[10px] font-semibold text-emerald-300">
                                         Aktif
                                     </span>
+                                    <p class="mt-2 text-[10px] text-slate-500">
+                                        Masa pengembalian masih berlaku
+                                    </p>
+                                @else
+                                    <span class="inline-flex rounded-full border border-zinc-600 bg-zinc-700/50 px-3 py-1 text-[10px] font-semibold text-zinc-300">
+                                        Selesai
+                                    </span>
+                                    <p class="mt-2 text-[10px] text-slate-500">
+                                        Batas pengembalian 14 hari berakhir
+                                    </p>
                                 @endif
                             </td>
 
@@ -426,7 +462,7 @@
 
                     @empty
                         <tr>
-                            <td colspan="10" class="px-5 py-14 text-center">
+                            <td colspan="11" class="px-5 py-14 text-center">
                                 <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800">
                                     <svg class="h-7 w-7 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -497,9 +533,9 @@
             <div class="flex items-start gap-3">
                 <span class="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-teal-400"></span>
                 <div>
-                    <p class="text-sm font-semibold text-teal-300">Riwayat Transaksi Tersimpan</p>
+                    <p class="text-sm font-semibold text-teal-300">Status Masa Berlaku</p>
                     <p class="mt-1 text-xs leading-relaxed text-slate-400">
-                        Setiap perubahan stok tersimpan dan dapat diperiksa kembali melalui tombol detail.
+                        Barang Masuk hasil produksi langsung berstatus Selesai. Barang Keluar berstatus Aktif selama masa pengembalian 14 hari masih berlaku, lalu berubah menjadi Selesai. Pembatalan Barang Keluar tetap dibatasi 24 jam.
                     </p>
                 </div>
             </div>
