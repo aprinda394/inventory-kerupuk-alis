@@ -42,10 +42,19 @@ class ProductBatchDamageController extends Controller
         $damages = ProductBatchDamage::with([
             'batch.product',
             'user',
+            'returnedFromTransaction',
         ])
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('damage_code', 'like', "%{$search}%")
+                        ->orWhere('source', 'like', "%{$search}%")
+                        ->orWhereHas('returnedFromTransaction', function ($transactionQuery) use ($search) {
+                            $transactionQuery->where(
+                                'transaction_code',
+                                'like',
+                                "%{$search}%"
+                            );
+                        })
                         ->orWhereHas('batch', function ($batchQuery) use ($search) {
                             $batchQuery
                                 ->where('batch_code', 'like', "%{$search}%")
@@ -202,9 +211,11 @@ class ProductBatchDamageController extends Controller
                 'reason' => $validated['reason'],
                 'description' => $validated['description'] ?? null,
                 'damage_date' => $validated['damage_date'],
+                'source' => 'manual',
+                'returned_from_transaction_id' => null,
             ]);
 
-            // Kurangi stok batch.
+            // Kurangi stok batch untuk pencatatan kerusakan manual.
             $batch->remaining_quantity = $remainingBatch - $quantity;
 
             $batch->status = (float) $batch->remaining_quantity <= 0
@@ -250,7 +261,6 @@ class ProductBatchDamageController extends Controller
             ];
         });
 
-        // Notifikasi Owner setelah transaksi berhasil.
         $this->notifyOwners(
             'Kerusakan Produk Jadi',
             'Kerusakan produk ' . $damage['product_name'] .
@@ -273,13 +283,13 @@ class ProductBatchDamageController extends Controller
 
     /**
      * Menampilkan detail satu catatan kerusakan produk jadi.
-     * Admin dan Owner dapat melihat detail.
      */
     public function show(ProductBatchDamage $productBatchDamage)
     {
         $productBatchDamage->load([
             'batch.product',
             'user',
+            'returnedFromTransaction',
         ]);
 
         $damage = $productBatchDamage;

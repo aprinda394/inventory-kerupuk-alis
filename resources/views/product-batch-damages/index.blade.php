@@ -154,7 +154,7 @@
                 </h3>
 
                 <p class="mt-2 text-sm leading-relaxed text-slate-400">
-                    Setiap kali kerusakan dicatat, jumlah produk yang tersisa pada batch terkait dan total persediaan produk jadi akan otomatis berkurang. Catatan kerusakan tetap tersimpan sebagai riwayat agar dapat diperiksa kembali oleh Owner dan Admin.
+                    Kerusakan yang dicatat secara manual akan mengurangi stok pada batch terkait dan total persediaan produk jadi. Sementara itu, produk yang dikembalikan dari transaksi distribusi dicatat sebagai kerusakan tanpa menambah kembali stok persediaan, karena stok telah dikurangi saat distribusi dilakukan. Seluruh catatan dapat diperiksa kembali oleh Owner dan Admin.
                 </p>
             </div>
         </div>
@@ -227,18 +227,19 @@
 
         {{-- TABEL --}}
         <div class="w-full overflow-x-auto">
-            <table class="w-full min-w-[1150px] table-fixed border-collapse">
+            <table class="w-full min-w-[1450px] table-fixed border-collapse">
 
                 <colgroup>
                     <col style="width: 4%">
+                    <col style="width: 13%">
                     <col style="width: 14%">
+                    <col style="width: 10%">
+                    <col style="width: 11%">
+                    <col style="width: 10%">
                     <col style="width: 15%">
-                    <col style="width: 12%">
-                    <col style="width: 10%">
-                    <col style="width: 17%">
-                    <col style="width: 10%">
-                    <col style="width: 10%">
                     <col style="width: 8%">
+                    <col style="width: 9%">
+                    <col style="width: 6%">
                 </colgroup>
 
                 <thead class="border-b border-zinc-800 bg-zinc-950/70">
@@ -247,6 +248,7 @@
                         <th class="px-3 py-4 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500">Kode Kerusakan</th>
                         <th class="px-3 py-4 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500">Produk Jadi</th>
                         <th class="px-3 py-4 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500">Batch</th>
+                        <th class="px-3 py-4 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500">Sumber Kerusakan</th>
                         <th class="px-3 py-4 text-right text-[10px] font-semibold uppercase tracking-wide text-slate-500">Jumlah Rusak</th>
                         <th class="px-3 py-4 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500">Alasan</th>
                         <th class="px-2 py-4 text-center text-[10px] font-semibold uppercase tracking-wide text-slate-500">Tanggal</th>
@@ -291,6 +293,24 @@
                                    title="{{ $damage->batch?->batch_code ?? '-' }}">
                                     {{ $damage->batch?->batch_code ?? '-' }}
                                 </p>
+                            </td>
+
+                            {{-- SUMBER KERUSAKAN --}}
+                            <td class="px-3 py-5">
+                                @if($damage->source === 'return')
+                                    <span class="inline-flex whitespace-nowrap items-center rounded-lg border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-[10px] font-semibold text-amber-300">
+                                        Pengembalian Distribusi
+                                    </span>
+
+                                    <p class="mt-2 text-[10px] leading-4 text-slate-500">
+                                        Transaksi:
+                                        {{ $damage->returnedFromTransaction?->transaction_code ?? '-' }}
+                                    </p>
+                                @else
+                                    <span class="inline-flex whitespace-nowrap items-center rounded-lg border border-teal-500/20 bg-teal-500/10 px-2.5 py-1 text-[10px] font-semibold text-teal-300">
+                                        Pencatatan Manual
+                                    </span>
+                                @endif
                             </td>
 
                             {{-- JUMLAH RUSAK --}}
@@ -357,7 +377,7 @@
 
                     @empty
                         <tr>
-                            <td colspan="9" class="px-4 py-12 text-center">
+                            <td colspan="10" class="px-4 py-12 text-center">
                                 <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800">
                                     <svg class="h-7 w-7 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -421,7 +441,7 @@
                 <div>
                     <p class="text-sm font-semibold text-red-300">Stok Berkurang</p>
                     <p class="mt-1 text-xs leading-relaxed text-slate-400">
-                        Jumlah produk jadi yang rusak langsung mengurangi persediaan pada batch terkait dan total stok produk.
+                        Kerusakan yang dicatat secara manual mengurangi stok batch dan total stok produk. Pengembalian dari distribusi tidak menambah stok kembali karena stok sudah dikurangi saat distribusi.
                     </p>
                 </div>
             </div>

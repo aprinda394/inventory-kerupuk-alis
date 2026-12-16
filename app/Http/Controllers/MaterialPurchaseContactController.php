@@ -5,48 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\MaterialPurchaseContact;
 use App\Models\MaterialPurchaseRequest;
 use App\Models\ProductionPlan;
-use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class MaterialPurchaseContactController extends Controller
 {
     /**
-     * Mengirim notifikasi kepada seluruh Owner.
-     */
-    private function notifyOwners(string $title, string $message): void
-    {
-        $owners = User::where('is_admin', false)->get();
-
-        foreach ($owners as $owner) {
-            $owner->notifications()->create([
-                'id' => (string) Str::uuid(),
-                'type' => 'material_purchase_contact_activity',
-                'data' => [
-                    'title' => $title,
-                    'message' => $message,
-                    'feature' => 'contacts',
-                    'url' => route('owner.history.index', [], false),
-                ],
-            ]);
-        }
-    }
-
-    /**
-     * Label jenis petugas.
-     */
-    private function getContactTypeLabel(string $type): string
-    {
-        return match ($type) {
-            'bahan_baku' => 'Petugas Pembeli Bahan Baku',
-            'produksi' => 'Petugas Produksi',
-            default => 'Petugas',
-        };
-    }
-
-    /**
-     * Status pengajuan pembelian yang masih menggunakan kontak.
+     * Memeriksa apakah kontak masih digunakan pengajuan pembelian aktif.
      */
     private function hasActivePurchaseRequests(int $contactId): bool
     {
@@ -57,8 +22,7 @@ class MaterialPurchaseContactController extends Controller
     }
 
     /**
-     * Memeriksa apakah kontak tertentu sedang ditugaskan pada produksi.
-     * Hanya status in_progress yang dihitung sebagai sedang produksi.
+     * Memeriksa apakah kontak sedang ditugaskan pada produksi.
      */
     private function hasActiveProductionPlans(int $contactId): bool
     {
@@ -69,7 +33,7 @@ class MaterialPurchaseContactController extends Controller
     }
 
     /**
-     * Menampilkan dua daftar kontak dengan pencarian dan pagination terpisah.
+     * Menampilkan daftar kontak dengan pencarian dan pagination.
      */
     public function index(Request $request)
     {
@@ -110,7 +74,12 @@ class MaterialPurchaseContactController extends Controller
             ->withQueryString();
 
         $totalContacts = MaterialPurchaseContact::count();
-        $totalActiveContacts = MaterialPurchaseContact::where('is_active', true)->count();
+
+        $totalActiveContacts = MaterialPurchaseContact::where(
+            'is_active',
+            true
+        )->count();
+
         $totalActiveRequests = MaterialPurchaseRequest::whereIn(
             'status',
             ['pending', 'approved']
@@ -143,6 +112,8 @@ class MaterialPurchaseContactController extends Controller
 
     /**
      * Menyimpan kontak baru.
+     *
+     * Tidak mengirim notifikasi kepada Owner.
      */
     public function store(Request $request)
     {
@@ -160,7 +131,9 @@ class MaterialPurchaseContactController extends Controller
             'contact_type.in' => 'Jenis petugas tidak valid.',
         ]);
 
-        $number = $this->normalizeWhatsappNumber($validated['whatsapp_number']);
+        $number = $this->normalizeWhatsappNumber(
+            $validated['whatsapp_number']
+        );
 
         if (!$this->isValidWhatsappNumber($number)) {
             return back()
@@ -170,20 +143,12 @@ class MaterialPurchaseContactController extends Controller
                 ]);
         }
 
-        $contact = MaterialPurchaseContact::create([
+        MaterialPurchaseContact::create([
             'name' => trim($validated['name']),
             'whatsapp_number' => $number,
             'contact_type' => $validated['contact_type'],
             'is_active' => $request->boolean('is_active'),
         ]);
-
-        $this->notifyOwners(
-            'Kontak Petugas Baru',
-            'Admin menambahkan kontak '
-                . $this->getContactTypeLabel($contact->contact_type)
-                . ' ' . $contact->name
-                . ' dengan nomor WhatsApp ' . $contact->whatsapp_number . '.'
-        );
 
         return redirect()
             ->route('material-purchase-contacts.index')
@@ -203,7 +168,8 @@ class MaterialPurchaseContactController extends Controller
 
     /**
      * Memperbarui kontak.
-     * Jenis kontak tidak boleh dialihkan ketika kontak masih digunakan.
+     *
+     * Tidak mengirim notifikasi kepada Owner.
      */
     public function update(
         Request $request,
@@ -223,7 +189,9 @@ class MaterialPurchaseContactController extends Controller
             'contact_type.in' => 'Jenis petugas tidak valid.',
         ]);
 
-        $number = $this->normalizeWhatsappNumber($validated['whatsapp_number']);
+        $number = $this->normalizeWhatsappNumber(
+            $validated['whatsapp_number']
+        );
 
         if (!$this->isValidWhatsappNumber($number)) {
             return back()
@@ -233,14 +201,11 @@ class MaterialPurchaseContactController extends Controller
                 ]);
         }
 
-        $oldName = $materialPurchaseContact->name;
-        $oldNumber = $materialPurchaseContact->whatsapp_number;
-        $oldStatus = (bool) $materialPurchaseContact->is_active;
         $oldType = $materialPurchaseContact->contact_type;
+        $newType = $validated['contact_type'];
 
         $newName = trim($validated['name']);
         $newStatus = $request->boolean('is_active');
-        $newType = $validated['contact_type'];
 
         if ($oldType !== $newType) {
             if (
@@ -249,7 +214,10 @@ class MaterialPurchaseContactController extends Controller
             ) {
                 return back()
                     ->withInput()
-                    ->with('error', 'Jenis kontak tidak dapat diubah karena masih digunakan dalam pengajuan pembelian yang belum selesai.');
+                    ->with(
+                        'error',
+                        'Jenis kontak tidak dapat diubah karena masih digunakan dalam pengajuan pembelian yang belum selesai.'
+                    );
             }
 
             if (
@@ -258,14 +226,12 @@ class MaterialPurchaseContactController extends Controller
             ) {
                 return back()
                     ->withInput()
-                    ->with('error', 'Jenis kontak tidak dapat diubah karena masih ada instruksi atau proses produksi yang belum selesai.');
+                    ->with(
+                        'error',
+                        'Jenis kontak tidak dapat diubah karena masih ada instruksi atau proses produksi yang belum selesai.'
+                    );
             }
         }
-
-        $hasChanges = $oldName !== $newName
-            || $oldNumber !== $number
-            || $oldStatus !== $newStatus
-            || $oldType !== $newType;
 
         $materialPurchaseContact->update([
             'name' => $newName,
@@ -274,17 +240,6 @@ class MaterialPurchaseContactController extends Controller
             'is_active' => $newStatus,
         ]);
 
-        if ($hasChanges) {
-            $this->notifyOwners(
-                'Data Kontak Petugas Diperbarui',
-                'Admin memperbarui kontak '
-                    . $this->getContactTypeLabel($newType)
-                    . ' ' . $newName
-                    . '. Nomor WhatsApp: ' . $number
-                    . '. Status: ' . ($newStatus ? 'Aktif' : 'Nonaktif') . '.'
-            );
-        }
-
         return redirect()
             ->route('material-purchase-contacts.index')
             ->with('success', 'Kontak petugas berhasil diperbarui.');
@@ -292,11 +247,12 @@ class MaterialPurchaseContactController extends Controller
 
     /**
      * Menghapus kontak hanya jika tidak sedang digunakan.
-     * Riwayat pembelian dipertahankan melalui ON DELETE SET NULL dan
-     * salinan nama/nomor petugas pada data pengajuan.
+     *
+     * Tidak mengirim notifikasi kepada Owner.
      */
-    public function destroy(MaterialPurchaseContact $materialPurchaseContact)
-    {
+    public function destroy(
+        MaterialPurchaseContact $materialPurchaseContact
+    ) {
         $result = DB::transaction(function () use ($materialPurchaseContact) {
             $contact = MaterialPurchaseContact::query()
                 ->whereKey($materialPurchaseContact->id)
@@ -323,16 +279,10 @@ class MaterialPurchaseContactController extends Controller
                 ];
             }
 
-            $data = [
-                'name' => $contact->name,
-                'type' => $contact->contact_type,
-            ];
-
             $contact->delete();
 
             return [
                 'deleted' => true,
-                'data' => $data,
             ];
         });
 
@@ -341,14 +291,6 @@ class MaterialPurchaseContactController extends Controller
                 ->route('material-purchase-contacts.index')
                 ->with('error', $result['message']);
         }
-
-        $this->notifyOwners(
-            'Kontak Petugas Dihapus',
-            'Admin menghapus kontak '
-                . $this->getContactTypeLabel($result['data']['type'])
-                . ' ' . $result['data']['name']
-                . '. Riwayat pengajuan dan catatan sebelumnya tetap tersimpan.'
-        );
 
         return redirect()
             ->route('material-purchase-contacts.index')

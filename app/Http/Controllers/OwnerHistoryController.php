@@ -65,8 +65,7 @@ class OwnerHistoryController extends Controller
         $rawMaterialTransactions = StockTransaction::with([
             'rawMaterial',
             'user',
-        ])
-            ->get();
+        ])->get();
 
         foreach ($rawMaterialTransactions as $transaction) {
             $activities->push([
@@ -110,8 +109,7 @@ class OwnerHistoryController extends Controller
             'user',
             'productionPlan',
             'cancelledBy',
-        ])
-            ->get();
+        ])->get();
 
         foreach ($productTransactions as $transaction) {
             $description = $transaction->description ?? '';
@@ -203,9 +201,9 @@ class OwnerHistoryController extends Controller
             'requestedBy',
             'reviewedBy',
             'receivedBy',
+            'materialPurchaseContact',
             'items.rawMaterial',
-        ])
-            ->get();
+        ])->get();
 
         foreach ($purchaseRequests as $purchaseRequest) {
             $itemNames = $purchaseRequest->items
@@ -225,7 +223,17 @@ class OwnerHistoryController extends Controller
                 })
                 ->implode("\n");
 
+            // Nama petugas pembeli dari relasi atau snapshot kontak.
+            $purchaseContactName = $purchaseRequest->contact_name
+                ?: $purchaseRequest->materialPurchaseContact?->name;
+
             $purchaseDescription = [];
+
+            if ($purchaseContactName) {
+                $purchaseDescription[] =
+                    'Petugas Pembeli Bahan Baku: '
+                    . $purchaseContactName;
+            }
 
             if ($purchaseRequest->request_notes) {
                 $purchaseDescription[] =
@@ -261,6 +269,7 @@ class OwnerHistoryController extends Controller
                     $purchaseRequest->requestedBy?->name ?? '-',
             };
 
+            // Aktivitas pengajuan pembelian.
             $activities->push([
                 'date' => $purchaseRequest->updated_at,
                 'created_at' => $purchaseRequest->created_at,
@@ -296,45 +305,75 @@ class OwnerHistoryController extends Controller
 
             // ==========================================
             // RIWAYAT PENERIMAAN BAHAN BAKU
+            // SATU PENGAJUAN = SATU AKTIVITAS PENERIMAAN
             // ==========================================
 
-            foreach ($purchaseRequest->items as $item) {
-                if ($item->received_quantity === null) {
-                    continue;
-                }
+            $receivedItems = $purchaseRequest->items
+                ->filter(function ($item) {
+                    return $item->received_quantity !== null;
+                });
 
+            if ($receivedItems->isNotEmpty()) {
                 $receivingDescription = [];
 
-                $receivingDescription[] =
-                    'Jumlah diminta: '
-                    . $formatNumber($item->requested_quantity)
-                    . ' '
-                    . ($item->unit ?? '');
-
-                if ($item->receiving_notes) {
+                // Nama petugas pembeli.
+                if ($purchaseContactName) {
                     $receivingDescription[] =
-                        'Catatan penerimaan: '
-                        . $item->receiving_notes;
+                        'Petugas Pembeli Bahan Baku: '
+                        . $purchaseContactName;
                 }
 
-                $shortage = $item->shortage_quantity;
+                $receivingDescription[] = 'Rincian penerimaan:';
 
-                if ($shortage === null) {
-                    $shortage = max(
-                        0,
-                        (float) $item->requested_quantity
-                        - (float) $item->received_quantity
-                    );
-                }
+                $hasShortage = false;
 
-                if ((float) $shortage > 0) {
+                // Gabungkan seluruh bahan baku dalam satu aktivitas.
+                foreach ($receivedItems as $receivedItem) {
+                    $materialName = $receivedItem->rawMaterial?->name ?? '-';
+
+                    $unit = $receivedItem->unit ?? '';
+
+                    $shortage = $receivedItem->shortage_quantity;
+
+                    if ($shortage === null) {
+                        $shortage = max(
+                            0,
+                            (float) $receivedItem->requested_quantity
+                            - (float) $receivedItem->received_quantity
+                        );
+                    }
+
+                    if ((float) $shortage > 0) {
+                        $hasShortage = true;
+                    }
+
+                    // Nama bahan baku dan jumlah diterima.
                     $receivingDescription[] =
-                        'Jumlah kekurangan: '
-                        . $formatNumber($shortage)
-                        . ' '
-                        . ($item->unit ?? '');
+                        $materialName
+                        . ': '
+                        . $formatNumber($receivedItem->received_quantity)
+                        . ' ' . $unit
+                        . ' (Diminta: '
+                        . $formatNumber($receivedItem->requested_quantity)
+                        . ' ' . $unit . ')';
+
+                    // Informasi kekurangan jika ada.
+                    if ((float) $shortage > 0) {
+                        $receivingDescription[] =
+                            '  Kekurangan: '
+                            . $formatNumber($shortage)
+                            . ' ' . $unit;
+                    }
+
+                    // Catatan penerimaan setiap bahan baku.
+                    if ($receivedItem->receiving_notes) {
+                        $receivingDescription[] =
+                            '  Catatan: '
+                            . $receivedItem->receiving_notes;
+                    }
                 }
 
+                // Hanya satu aktivitas untuk seluruh item diterima.
                 $activities->push([
                     'date' => $purchaseRequest->updated_at,
                     'created_at' => $purchaseRequest->updated_at,
@@ -350,17 +389,14 @@ class OwnerHistoryController extends Controller
                         $receivingDescription
                     ),
 
-                    'item' => $item->rawMaterial?->name ?? '-',
+                    'item' => $receivedItems->count()
+                        . ' bahan baku',
 
-                    'quantity' => $formatNumber(
-                        $item->received_quantity
-                    ),
-
-                    'unit' => $item->unit ?? '',
-
+                    'quantity' => '-',
+                    'unit' => '',
                     'stock_quantity' => null,
 
-                    'status' => (float) $shortage > 0
+                    'status' => $hasShortage
                         ? 'Ada Kekurangan'
                         : 'Diterima',
 
@@ -378,11 +414,17 @@ class OwnerHistoryController extends Controller
         $productionPlans = ProductionPlan::with([
             'product',
             'user',
-        ])
-            ->get();
+            'productionContact',
+        ])->get();
 
         foreach ($productionPlans as $plan) {
             $productionDescription = [];
+
+            if ($plan->productionContact?->name) {
+                $productionDescription[] =
+                    'Petugas Produksi: '
+                    . $plan->productionContact->name;
+            }
 
             $productionDescription[] =
                 'Target produksi: '
@@ -445,8 +487,7 @@ class OwnerHistoryController extends Controller
         $qualityControls = QualityControl::with([
             'productionPlan.product',
             'user',
-        ])
-            ->get();
+        ])->get();
 
         foreach ($qualityControls as $qc) {
             $plan = $qc->productionPlan;

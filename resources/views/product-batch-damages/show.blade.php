@@ -128,6 +128,52 @@
             </div>
         </div>
 
+        {{-- INFORMASI SUMBER KERUSAKAN --}}
+        <div class="rounded-2xl bg-zinc-900 border border-zinc-800 overflow-hidden">
+            <div class="px-5 py-4 border-b border-zinc-800">
+                <h2 class="text-base font-bold text-white">Sumber Kerusakan</h2>
+                <p class="text-xs text-zinc-500 mt-1">Informasi asal pencatatan kerusakan produk.</p>
+            </div>
+
+            <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div>
+                    <p class="text-xs text-zinc-500 mb-2">Jenis Pencatatan</p>
+                    @if($damage->source === 'return')
+                        <span class="inline-flex items-center px-3 py-1.5 rounded-lg border border-amber-500/20 bg-amber-500/10 text-xs font-semibold text-amber-300">
+                            Pengembalian Distribusi
+                        </span>
+                    @elseif($damage->source === 'manual')
+                        <span class="inline-flex items-center px-3 py-1.5 rounded-lg border border-teal-500/20 bg-teal-500/10 text-xs font-semibold text-teal-300">
+                            Pencatatan Manual
+                        </span>
+                    @else
+                        <span class="inline-flex items-center px-3 py-1.5 rounded-lg border border-zinc-700 bg-zinc-800 text-xs font-semibold text-zinc-300">
+                            Tidak diketahui
+                        </span>
+                    @endif
+                </div>
+
+                @if($damage->source === 'return')
+                    <div>
+                        <p class="text-xs text-zinc-500 mb-1">Kode Transaksi Distribusi</p>
+                        <p class="text-sm font-semibold text-amber-300 break-all">
+                            {{ $damage->returnedFromTransaction?->transaction_code ?? '-' }}
+                        </p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-zinc-500 mb-1">Tanggal Transaksi Distribusi</p>
+                        <p class="text-sm font-semibold text-zinc-200">
+                            {{ $damage->returnedFromTransaction?->transaction_date ?? '-' }}
+                        </p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-zinc-500 mb-1">Keterangan</p>
+                        <p class="text-sm text-zinc-300">Produk dikembalikan dari transaksi distribusi dan dicatat sebagai kerusakan.</p>
+                    </div>
+                @endif
+            </div>
+        </div>
+
         {{-- INFORMASI KERUSAKAN --}}
         <div class="rounded-2xl bg-zinc-900 border border-zinc-800 overflow-hidden">
 
@@ -219,11 +265,18 @@
                     <h3 class="text-sm font-bold text-amber-300">
                         Informasi Pengurangan Stok
                     </h3>
-                    <p class="text-xs text-zinc-400 leading-relaxed mt-1">
-                        Pencatatan kerusakan ini telah mengurangi jumlah stok pada batch terkait
-                        dan total persediaan produk jadi. Data kerusakan ditampilkan sebagai
-                        catatan agar pengurangan stok dapat ditelusuri.
-                    </p>
+                    @if($damage->source === 'return')
+                        <p class="text-xs text-zinc-400 leading-relaxed mt-1">
+                            Produk ini berasal dari pengembalian transaksi distribusi dan telah dicatat sebagai produk rusak.
+                            Produk tidak ditambahkan kembali ke persediaan produk layak jual karena stok telah dikurangi
+                            ketika transaksi distribusi dilakukan. Pencatatan ini tidak boleh mengurangi stok untuk kedua kalinya.
+                        </p>
+                    @else
+                        <p class="text-xs text-zinc-400 leading-relaxed mt-1">
+                            Pencatatan kerusakan manual ini mengurangi jumlah stok pada batch terkait dan total persediaan produk jadi.
+                            Data kerusakan disimpan sebagai catatan agar pengurangan stok dapat ditelusuri.
+                        </p>
+                    @endif
                 </div>
             </div>
         </div>
