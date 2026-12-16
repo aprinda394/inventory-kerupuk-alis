@@ -3,8 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
+use App\Models\ProductBatchDamage;
+use App\Models\ProductStockTransaction;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -200,47 +203,112 @@ class ProductController extends Controller
                 );
             });
 
+        // Tambahkan produk rusak yang berasal dari pengembalian distribusi.
+        $totalReturnDamage = ProductBatchDamage::query()
+            ->where('source', 'return')
+            ->whereHas('batch', function ($query) use ($product) {
+                $query->where('product_id', $product->id);
+            })
+            ->sum('quantity');
+
+        $totalDamage += (float) $totalReturnDamage;
+
         // Transaksi distribusi yang dibatalkan.
         $cancelledTransactions = $product->stockTransactions
             ->where('is_cancelled', true);
 
         /*
-         * Ambil riwayat transaksi untuk ditampilkan di tabel.
-         * Pencarian hanya memengaruhi tabel riwayat, bukan ringkasan.
+         * Gabungkan transaksi stok dengan catatan kerusakan yang berasal
+         * dari pengembalian distribusi. Catatan pengembalian disimpan pada
+         * product_batch_damages, bukan sebagai transaksi stok baru.
          */
-        $stockTransactions = $product->stockTransactions()
+        $transactionRows = $product->stockTransactions()
             ->with([
                 'user',
                 'productionPlan',
                 'cancelledBy',
             ])
-            ->when($historySearch !== '', function ($query) use ($historySearch) {
-                $search = '%' . $historySearch . '%';
+            ->get();
 
-                $query->where(function ($q) use ($search) {
-                    // Cari berdasarkan tanggal transaksi.
-                    $q->where('transaction_date', 'like', $search)
-
-                        // Cari berdasarkan jenis transaksi.
-                        ->orWhere('type', 'like', $search)
-
-                        // Cari berdasarkan keterangan transaksi.
-                        ->orWhere('description', 'like', $search)
-
-                        // Cari berdasarkan jumlah transaksi.
-                        ->orWhere('quantity', 'like', $search)
-                        ->orWhere('stock_quantity', 'like', $search)
-
-                        // Cari berdasarkan nama petugas.
-                        ->orWhereHas('user', function ($userQuery) use ($search) {
-                            $userQuery->where('name', 'like', $search);
-                        });
-                });
+        $returnedDamageRows = ProductBatchDamage::query()
+            ->with(['user', 'returnedFromTransaction', 'batch'])
+            ->where('source', 'return')
+            ->whereHas('batch', function ($query) use ($product) {
+                $query->where('product_id', $product->id);
             })
-            ->orderByDesc('transaction_date')
-            ->orderByDesc('created_at')
-            ->paginate(10, ['*'], 'history_page')
-            ->withQueryString();
+            ->get()
+            ->map(function (ProductBatchDamage $damage) {
+                $sourceTransaction = $damage->returnedFromTransaction;
+                $sourceCode = $sourceTransaction?->transaction_code
+                    ?? ('#' . ($sourceTransaction?->id ?? '-'));
+
+                $description = 'Pengembalian dari Barang Keluar ' . $sourceCode
+                    . '. Dicatat sebagai produk rusak.'
+                    . ' Alasan: ' . $damage->reason_label . '.';
+
+                if (filled($damage->description)) {
+                    $description .= ' ' . $damage->description;
+                }
+
+                $row = new ProductStockTransaction();
+                $row->forceFill([
+                    'id' => -1 * (int) $damage->id,
+                    'transaction_code' => $damage->damage_code,
+                    'product_id' => $damage->batch?->product_id,
+                    'user_id' => $damage->user_id,
+                    'type' => 'out',
+                    'quantity' => $damage->quantity,
+                    'unit' => 'Kg',
+                    'stock_quantity' => $damage->quantity,
+                    'description' => $description,
+                    'transaction_date' => $damage->damage_date,
+                    'is_cancelled' => false,
+                    'cancellation_reason' => null,
+                    'created_at' => $damage->created_at,
+                ]);
+                $row->setRelation('user', $damage->user);
+                $row->setAttribute('is_return_damage', true);
+                $row->setAttribute('damage_source_code', $sourceCode);
+
+                return $row;
+            });
+
+        $allHistoryRows = $transactionRows->concat($returnedDamageRows);
+
+        if ($historySearch !== '') {
+            $allHistoryRows = $allHistoryRows->filter(function ($row) use ($historySearch) {
+                return Str::contains((string) $row->transaction_date, $historySearch, true)
+                    || Str::contains((string) $row->type, $historySearch, true)
+                    || Str::contains((string) $row->description, $historySearch, true)
+                    || Str::contains((string) $row->quantity, $historySearch, true)
+                    || Str::contains((string) $row->stock_quantity, $historySearch, true)
+                    || Str::contains((string) ($row->user?->name ?? ''), $historySearch, true)
+                    || Str::contains((string) ($row->transaction_code ?? ''), $historySearch, true);
+            });
+        }
+
+        $allHistoryRows = $allHistoryRows
+            ->sortByDesc(function ($row) {
+                $date = $row->transaction_date?->format('Ymd') ?? '00000000';
+                $created = (string) ($row->created_at?->timestamp ?? 0);
+                return $date . str_pad($created, 12, '0', STR_PAD_LEFT)
+                    . str_pad((string) abs((int) $row->getKey()), 12, '0', STR_PAD_LEFT);
+            })
+            ->values();
+
+        $perPage = 10;
+        $currentPage = max(1, LengthAwarePaginator::resolveCurrentPage('history_page'));
+        $stockTransactions = new LengthAwarePaginator(
+            $allHistoryRows->forPage($currentPage, $perPage)->values(),
+            $allHistoryRows->count(),
+            $perPage,
+            $currentPage,
+            [
+                'path' => $request->url(),
+                'query' => $request->query(),
+                'pageName' => 'history_page',
+            ]
+        );
 
         return view('products.show', compact(
             'product',

@@ -295,10 +295,15 @@
                             }
 
                             $isDamage = !$transaction->is_cancelled
-                                && $transaction->type === 'out'
-                                && str_starts_with(
-                                    (string) $transaction->description,
-                                    'Kerusakan Produk Jadi'
+                                && (
+                                    ($transaction->is_return_damage ?? false)
+                                    || (
+                                        $transaction->type === 'out'
+                                        && str_starts_with(
+                                            (string) $transaction->description,
+                                            'Kerusakan Produk Jadi'
+                                        )
+                                    )
                                 );
                         @endphp
 
@@ -312,8 +317,8 @@
                             {{-- JENIS TRANSAKSI --}}
                             <td class="px-4 py-4">
                                 @if($transaction->is_cancelled)
-                                    <span class="inline-flex whitespace-nowrap rounded-full bg-slate-700/40 px-3 py-1.5 text-xs font-semibold text-slate-400">
-                                        Distribusi Batal
+                                    <span class="inline-flex whitespace-nowrap rounded-full bg-amber-500/10 px-3 py-1.5 text-xs font-semibold text-amber-300">
+                                        Barang Keluar Dibatalkan
                                     </span>
                                 @elseif($transaction->type === 'in')
                                     <span class="inline-flex whitespace-nowrap rounded-full bg-teal-500/10 px-3 py-1.5 text-xs font-semibold text-teal-300">
@@ -324,8 +329,8 @@
                                         Produk Rusak
                                     </span>
                                 @else
-                                    <span class="inline-flex whitespace-nowrap rounded-full bg-teal-500/10 px-3 py-1.5 text-xs font-semibold text-teal-300">
-                                        Distribusi
+                                    <span class="inline-flex whitespace-nowrap rounded-full bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-300">
+                                        Barang Keluar
                                     </span>
                                 @endif
                             </td>
@@ -340,6 +345,8 @@
                             <td class="whitespace-nowrap px-4 py-4 text-sm font-semibold">
                                 @if($transaction->is_cancelled)
                                     <span class="text-slate-500">Tidak berubah</span>
+                                @elseif($transaction->is_return_damage ?? false)
+                                    <span class="text-red-300">Dicatat sebagai rusak</span>
                                 @elseif($transaction->type === 'in')
                                     <span class="text-teal-300">
                                         + {{ number_format((float) $convertedQuantity, 2, ',', '.') }} Kg
@@ -363,6 +370,12 @@
                                 <div class="min-w-0 whitespace-normal break-words leading-relaxed">
                                     {{ $transaction->description ?: '-' }}
                                 </div>
+
+                                @if($transaction->is_return_damage ?? false)
+                                    <span class="mt-2 inline-flex rounded-md border border-red-500/20 bg-red-500/10 px-2 py-1 text-xs font-semibold text-red-300">
+                                        Pengembalian dari Barang Keluar {{ $transaction->damage_source_code }}
+                                    </span>
+                                @endif
 
                                 @if($transaction->is_cancelled && $transaction->cancellation_reason)
                                     <div class="mt-2 rounded-lg border border-amber-500/20 bg-amber-500/10 p-3">
