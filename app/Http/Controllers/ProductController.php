@@ -230,48 +230,58 @@ class ProductController extends Controller
             ])
             ->get();
 
-        $returnedDamageRows = ProductBatchDamage::query()
+        // Gabungkan rincian pengembalian per transaksi distribusi asal.
+        // Detail per batch FIFO tetap tersimpan, tetapi tabel menampilkan satu baris.
+        $returnedDamageGroups = ProductBatchDamage::query()
             ->with(['user', 'returnedFromTransaction', 'batch'])
             ->where('source', 'return')
             ->whereHas('batch', function ($query) use ($product) {
                 $query->where('product_id', $product->id);
             })
             ->get()
-            ->map(function (ProductBatchDamage $damage) {
-                $sourceTransaction = $damage->returnedFromTransaction;
-                $sourceCode = $sourceTransaction?->transaction_code
-                    ?? ('#' . ($sourceTransaction?->id ?? '-'));
-
-                $description = 'Pengembalian dari Barang Keluar ' . $sourceCode
-                    . '. Dicatat sebagai produk rusak.'
-                    . ' Alasan: ' . $damage->reason_label . '.';
-
-                if (filled($damage->description)) {
-                    $description .= ' ' . $damage->description;
-                }
-
-                $row = new ProductStockTransaction();
-                $row->forceFill([
-                    'id' => -1 * (int) $damage->id,
-                    'transaction_code' => $damage->damage_code,
-                    'product_id' => $damage->batch?->product_id,
-                    'user_id' => $damage->user_id,
-                    'type' => 'out',
-                    'quantity' => $damage->quantity,
-                    'unit' => 'Kg',
-                    'stock_quantity' => $damage->quantity,
-                    'description' => $description,
-                    'transaction_date' => $damage->damage_date,
-                    'is_cancelled' => false,
-                    'cancellation_reason' => null,
-                    'created_at' => $damage->created_at,
-                ]);
-                $row->setRelation('user', $damage->user);
-                $row->setAttribute('is_return_damage', true);
-                $row->setAttribute('damage_source_code', $sourceCode);
-
-                return $row;
+            ->groupBy(function (ProductBatchDamage $damage) {
+                return $damage->returned_from_transaction_id
+                    ? 'transaction-' . $damage->returned_from_transaction_id
+                    : 'damage-' . $damage->id;
             });
+
+        $returnedDamageRows = $returnedDamageGroups->map(function ($damages) {
+            $firstDamage = $damages->first();
+            $sourceTransaction = $firstDamage->returnedFromTransaction;
+            $sourceCode = $sourceTransaction?->transaction_code
+                ?? ('#' . ($sourceTransaction?->id ?? '-'));
+            $totalQuantity = (float) $damages->sum(fn ($damage) => (float) $damage->quantity);
+            $reasons = $damages->pluck('reason_label')->filter()->unique()->values()->implode(', ');
+            $notes = $damages->pluck('description')->filter()->unique()->values()->implode('; ');
+
+            $description = 'Pengembalian dari Barang Keluar ' . $sourceCode
+                . '. Dicatat sebagai produk rusak.'
+                . ($reasons !== '' ? ' Alasan: ' . $reasons . '.' : '');
+            if ($notes !== '') {
+                $description .= ' Keterangan: ' . $notes;
+            }
+
+            $row = new ProductStockTransaction();
+            $row->forceFill([
+                'id' => -1 * (int) $firstDamage->id,
+                'transaction_code' => $firstDamage->damage_code,
+                'product_id' => $firstDamage->batch?->product_id,
+                'user_id' => $firstDamage->user_id,
+                'type' => 'out',
+                'quantity' => $totalQuantity,
+                'unit' => 'Kg',
+                'stock_quantity' => $totalQuantity,
+                'description' => $description,
+                'transaction_date' => $firstDamage->damage_date,
+                'is_cancelled' => false,
+                'cancellation_reason' => null,
+                'created_at' => $firstDamage->created_at,
+            ]);
+            $row->setRelation('user', $firstDamage->user);
+            $row->setAttribute('is_return_damage', true);
+            $row->setAttribute('damage_source_code', $sourceCode);
+            return $row;
+        })->values();
 
         $allHistoryRows = $transactionRows->concat($returnedDamageRows);
 

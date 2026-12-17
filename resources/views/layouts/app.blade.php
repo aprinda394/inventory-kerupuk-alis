@@ -1282,6 +1282,144 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
 
+    /* PEMBARUAN NOTIFIKASI OTOMATIS TANPA RELOAD HALAMAN */
+    const notificationWrapper = document.querySelector('.notification-wrapper');
+
+    if (notificationWrapper) {
+        const summaryUrl = notificationWrapper.dataset.notificationSummaryUrl;
+        const notificationList = notificationWrapper.querySelector('[data-notification-list]');
+        const totalBadge = notificationWrapper.querySelector('[data-notification-total]');
+        const countText = notificationWrapper.querySelector('[data-notification-count-text]');
+        const readAllButton = notificationWrapper.querySelector('[data-notification-read-all]');
+        const footer = notificationWrapper.querySelector('[data-notification-footer]');
+
+        const featureLabels = {
+            raw_materials: 'Persediaan Bahan Baku',
+            stock_transactions: 'Riwayat Stok',
+            purchase_requests: 'Pembelian',
+            raw_material_damages: 'Bahan Baku Rusak',
+            products: 'Persediaan Produk',
+            product_batches: 'Batch Produk',
+            product_damages: 'Kerusakan Produk',
+            distributions: 'Distribusi',
+            production: 'Produksi',
+            material_requirements: 'Kebutuhan Bahan Baku',
+            quality_control: 'Quality Control',
+            contacts: 'Kontak Petugas'
+        };
+
+        const formatBadge = (count) => count > 99 ? '99+' : String(count);
+
+        async function refreshNotifications() {
+            if (!summaryUrl) return;
+
+            try {
+                const response = await fetch(summaryUrl, {
+                    method: 'GET',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json'
+                    },
+                    credentials: 'same-origin',
+                    cache: 'no-store'
+                });
+
+                if (!response.ok) return;
+
+                const result = await response.json();
+                const total = Number(result.total || 0);
+                const features = result.features || {};
+                const notifications = Array.isArray(result.notifications)
+                    ? result.notifications
+                    : [];
+
+                if (totalBadge) {
+                    totalBadge.textContent = total > 0 ? formatBadge(total) : '';
+                    totalBadge.hidden = total < 1;
+                }
+
+                if (countText) countText.textContent = total + ' notifikasi baru';
+                if (readAllButton) readAllButton.disabled = total < 1;
+
+                document.querySelectorAll('[data-notification-features]').forEach((badge) => {
+                    const keys = (badge.dataset.notificationFeatures || '')
+                        .split(',').filter(Boolean);
+                    const count = keys.reduce((sum, key) => sum + Number(features[key] || 0), 0);
+                    badge.textContent = count > 0 ? formatBadge(count) : '';
+                    badge.hidden = count < 1;
+                });
+
+                if (!notificationList) return;
+                notificationList.replaceChildren();
+
+                if (notifications.length === 0) {
+                    const empty = document.createElement('div');
+                    empty.className = 'notification-empty';
+                    const title = document.createElement('p');
+                    title.className = 'notification-empty-title';
+                    title.textContent = 'Tidak ada notifikasi baru';
+                    const description = document.createElement('p');
+                    description.className = 'notification-empty-text';
+                    description.textContent = 'Semua aktivitas terbaru sudah diperiksa.';
+                    empty.append(title, description);
+                    notificationList.appendChild(empty);
+                } else {
+                    notifications.forEach((item) => {
+                        const link = document.createElement('a');
+                        link.href = item.open_url || '#';
+                        link.className = 'notification-item';
+
+                        const icon = document.createElement('div');
+                        icon.className = 'notification-icon';
+                        icon.textContent = '•';
+
+                        const content = document.createElement('div');
+                        content.className = 'notification-item-content';
+
+                        const feature = document.createElement('span');
+                        feature.className = 'notification-feature-label';
+                        feature.textContent = featureLabels[item.feature] || 'Aktivitas Lainnya';
+
+                        const title = document.createElement('p');
+                        title.className = 'notification-item-title';
+                        title.textContent = item.title || 'Notifikasi Baru';
+
+                        const message = document.createElement('p');
+                        message.className = 'notification-item-message';
+                        message.textContent = item.message || '';
+
+                        const time = document.createElement('p');
+                        time.className = 'notification-item-time';
+                        time.textContent = item.created_at || '';
+
+                        content.append(feature, title, message, time);
+                        const dot = document.createElement('span');
+                        dot.className = 'notification-unread-dot';
+                        link.append(icon, content, dot);
+                        notificationList.appendChild(link);
+                    });
+                }
+
+                if (footer) {
+                    footer.textContent = total > notifications.length
+                        ? 'Menampilkan ' + notifications.length + ' dari ' + total + ' notifikasi. '
+                        : (total > 0 ? 'Menampilkan notifikasi terbaru yang belum dibaca.' : '');
+                    if (total > notifications.length) {
+                        const allLink = document.createElement('a');
+                        allLink.href = notificationWrapper.dataset.notificationIndexUrl || '#';
+                        allLink.textContent = 'Lihat semua';
+                        footer.appendChild(allLink);
+                    }
+                }
+            } catch (error) {
+                // Notifikasi tetap dapat dilihat melalui pemuatan halaman berikutnya.
+            }
+        }
+
+        refreshNotifications();
+        window.setInterval(refreshNotifications, 15000);
+    }
+
     /* TANGGAL LENGKAP DAN JAM WIB */
 
     const dayElement = document.getElementById('app-clock-day');

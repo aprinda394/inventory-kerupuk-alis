@@ -4,27 +4,26 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\ProductBatchDamage;
-use App\Models\ProductStockTransaction;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-class ProductController extends Controller
+class OwnerProductController extends Controller
 {
     /**
-     * Mengirim notifikasi kepada Owner.
+     * Mengirim notifikasi kepada seluruh Admin.
      */
-    private function notifyOwners(
+    private function notifyAdmins(
         string $title,
         string $message,
         string $url
     ): void {
-        $owners = User::where('is_admin', false)->get();
+        $admins = User::where('is_admin', true)->get();
 
-        foreach ($owners as $owner) {
-            $owner->notifications()->create([
+        foreach ($admins as $admin) {
+            $admin->notifications()->create([
                 'id' => (string) Str::uuid(),
                 'type' => 'product_activity',
                 'data' => [
@@ -38,7 +37,7 @@ class ProductController extends Controller
     }
 
     /**
-     * Menampilkan daftar produk jadi.
+     * Menampilkan daftar produk jadi untuk Owner.
      */
     public function index(Request $request)
     {
@@ -49,23 +48,25 @@ class ProductController extends Controller
         $search = trim($validated['search'] ?? '');
 
         $products = Product::query()
+            ->withCount('stockTransactions')
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
-                    $q->where('code', 'like', '%' . $search . '%')
-                        ->orWhere('name', 'like', '%' . $search . '%');
+                    $q->where('name', 'like', '%' . $search . '%')
+                        ->orWhere('code', 'like', '%' . $search . '%');
                 });
             })
-            ->orderByDesc('id')
+            ->orderBy('name')
+            ->orderBy('id')
             ->paginate(10)
             ->withQueryString();
 
         $totalProducts = Product::count();
-        $totalStock = Product::sum('stock');
+        $totalFinishedStock = Product::sum('stock');
 
-        return view('products.index', compact(
+        return view('owner.products.index', compact(
             'products',
             'totalProducts',
-            'totalStock',
+            'totalFinishedStock',
             'search'
         ));
     }
@@ -75,7 +76,7 @@ class ProductController extends Controller
      */
     public function create()
     {
-        return view('products.create');
+        return view('owner.products.create');
     }
 
     /**
@@ -110,23 +111,41 @@ class ProductController extends Controller
             return $product;
         });
 
-        $this->notifyOwners(
-            'Produk Baru Ditambahkan',
-            'Admin menambahkan produk baru: '
-                . $product->name
-                . ' dengan kode '
-                . $product->code
-                . '. Stok awal: 0 Kg.',
-            route('owner.products.show', $product->id, false)
+        $this->notifyAdmins(
+            'Produk Baru Ditambahkan Owner',
+            'Owner menambahkan produk baru: ' .
+                $product->name .
+                ' dengan kode ' .
+                $product->code .
+                '. Stok awal: 0 Kg.',
+            route('products.show', $product->id, false)
         );
 
         return redirect()
-            ->route('products.show', $product)
+            ->route('owner.products.show', $product)
             ->with('success', 'Produk berhasil ditambahkan.');
     }
 
     /**
-     * Detail produk beserta riwayat stok.
+     * Mengubah jumlah transaksi menjadi Kg.
+     */
+    private function convertToKg($transaction): float
+    {
+        if ($transaction->stock_quantity !== null) {
+            return (float) $transaction->stock_quantity;
+        }
+
+        $quantity = (float) $transaction->quantity;
+
+        return match ($transaction->unit ?? 'Kg') {
+            'Pcs' => $quantity * 0.2,
+            'Bal' => $quantity * 5,
+            default => $quantity,
+        };
+    }
+
+    /**
+     * Menampilkan detail produk jadi untuk Owner.
      */
     public function show(Request $request, Product $product)
     {
@@ -136,10 +155,7 @@ class ProductController extends Controller
 
         $historySearch = trim($validated['history_search'] ?? '');
 
-        /*
-         * Ambil seluruh transaksi untuk perhitungan ringkasan.
-         * Data ini tidak dipengaruhi oleh pencarian.
-         */
+        // Memuat seluruh riwayat transaksi untuk perhitungan ringkasan.
         $product->load([
             'stockTransactions' => function ($query) {
                 $query->with([
@@ -152,31 +168,29 @@ class ProductController extends Controller
             },
         ]);
 
-        // Transaksi yang masih aktif.
+        // Transaksi yang tidak dibatalkan.
         $activeTransactions = $product->stockTransactions
             ->where('is_cancelled', false);
 
-        // Transaksi kerusakan dikenali dari keterangan khusus.
-        $damageTransactions = $activeTransactions
-            ->filter(function ($transaction) {
-                return str_starts_with(
-                    (string) $transaction->description,
-                    'Kerusakan Produk Jadi'
-                );
-            })
-            ->values();
-
-        // Total barang masuk dari hasil produksi yang lolos QC.
+        // Total barang masuk dari hasil produksi.
         $totalStockIn = $activeTransactions
             ->where('type', 'in')
             ->sum(function ($transaction) {
-                return (float) (
-                    $transaction->stock_quantity
-                    ?? $transaction->quantity
-                );
+                return $this->convertToKg($transaction);
             });
 
-        // Total distribusi aktif, tidak termasuk kerusakan.
+        // Identifikasi transaksi kerusakan produk jadi.
+        $damageTransactions = $activeTransactions
+            ->filter(function ($transaction) {
+                return $transaction->type === 'out'
+                    && str_starts_with(
+                        (string) $transaction->description,
+                        'Kerusakan Produk Jadi'
+                    );
+            })
+            ->values();
+
+        // Transaksi distribusi, tidak termasuk kerusakan.
         $distributionTransactions = $activeTransactions
             ->filter(function ($transaction) {
                 return $transaction->type === 'out'
@@ -186,133 +200,140 @@ class ProductController extends Controller
                     );
             });
 
+        // Total produk yang didistribusikan.
         $totalDistribution = $distributionTransactions
             ->sum(function ($transaction) {
-                return (float) (
-                    $transaction->stock_quantity
-                    ?? $transaction->quantity
-                );
+                return $this->convertToKg($transaction);
             });
 
-        // Total produk rusak.
+        // Total produk yang mengalami kerusakan.
         $totalDamage = $damageTransactions
             ->sum(function ($transaction) {
-                return (float) (
-                    $transaction->stock_quantity
-                    ?? $transaction->quantity
-                );
+                return $this->convertToKg($transaction);
             });
 
-        // Tambahkan produk rusak yang berasal dari pengembalian distribusi.
-        $totalReturnDamage = ProductBatchDamage::query()
-            ->where('source', 'return')
-            ->whereHas('batch', function ($query) use ($product) {
-                $query->where('product_id', $product->id);
-            })
-            ->sum('quantity');
+        // Alias untuk kompatibilitas dengan tampilan lama.
+        $totalStockOut = $totalDistribution + $totalDamage;
 
-        $totalDamage += (float) $totalReturnDamage;
-
-        // Transaksi distribusi yang dibatalkan.
+        // Riwayat transaksi yang dibatalkan.
         $cancelledTransactions = $product->stockTransactions
-            ->where('is_cancelled', true);
+            ->where('is_cancelled', true)
+            ->values();
 
-        /*
-         * Gabungkan transaksi stok dengan catatan kerusakan yang berasal
-         * dari pengembalian distribusi. Catatan pengembalian disimpan pada
-         * product_batch_damages, bukan sebagai transaksi stok baru.
-         */
-        $transactionRows = $product->stockTransactions()
+        // Ambil transaksi stok reguler untuk tabel riwayat.
+        $regularTransactions = $product->stockTransactions()
             ->with([
                 'user',
                 'productionPlan',
                 'cancelledBy',
             ])
-            ->get();
+            ->get()
+            ->map(function ($transaction) {
+                $transaction->setAttribute('is_return_damage', false);
+                return $transaction;
+            });
 
-        $returnedDamageRows = ProductBatchDamage::query()
+        // Pengembalian dari distribusi disimpan pada product_batch_damages,
+        // bukan sebagai product_stock_transactions. Ambil hanya catatan return
+        // milik batch produk yang sedang dibuka.
+        // Gabungkan rincian pengembalian per transaksi distribusi asal.
+        // Detail per batch FIFO tetap tersimpan, tetapi tabel menampilkan satu baris.
+        $returnDamageGroups = ProductBatchDamage::query()
             ->with(['user', 'returnedFromTransaction', 'batch'])
-            ->where('source', 'return')
             ->whereHas('batch', function ($query) use ($product) {
                 $query->where('product_id', $product->id);
             })
+            ->where('source', 'return')
             ->get()
-            ->map(function (ProductBatchDamage $damage) {
-                $sourceTransaction = $damage->returnedFromTransaction;
-                $sourceCode = $sourceTransaction?->transaction_code
-                    ?? ('#' . ($sourceTransaction?->id ?? '-'));
-
-                $description = 'Pengembalian dari Barang Keluar ' . $sourceCode
-                    . '. Dicatat sebagai produk rusak.'
-                    . ' Alasan: ' . $damage->reason_label . '.';
-
-                if (filled($damage->description)) {
-                    $description .= ' ' . $damage->description;
-                }
-
-                $row = new ProductStockTransaction();
-                $row->forceFill([
-                    'id' => -1 * (int) $damage->id,
-                    'transaction_code' => $damage->damage_code,
-                    'product_id' => $damage->batch?->product_id,
-                    'user_id' => $damage->user_id,
-                    'type' => 'out',
-                    'quantity' => $damage->quantity,
-                    'unit' => 'Kg',
-                    'stock_quantity' => $damage->quantity,
-                    'description' => $description,
-                    'transaction_date' => $damage->damage_date,
-                    'is_cancelled' => false,
-                    'cancellation_reason' => null,
-                    'created_at' => $damage->created_at,
-                ]);
-                $row->setRelation('user', $damage->user);
-                $row->setAttribute('is_return_damage', true);
-                $row->setAttribute('damage_source_code', $sourceCode);
-
-                return $row;
+            ->groupBy(function ($damage) {
+                return $damage->returned_from_transaction_id
+                    ? 'transaction-' . $damage->returned_from_transaction_id
+                    : 'damage-' . $damage->id;
             });
 
-        $allHistoryRows = $transactionRows->concat($returnedDamageRows);
+        $returnDamages = $returnDamageGroups->map(function ($damages) {
+            $firstDamage = $damages->first();
+            $sourceTransaction = $firstDamage->returnedFromTransaction;
+            $sourceCode = $sourceTransaction?->transaction_code
+                ?? ('#' . ($sourceTransaction?->id ?? '-'));
+            $totalQuantity = (float) $damages->sum(fn ($damage) => (float) $damage->quantity);
+            $reasons = $damages->pluck('reason_label')->filter()->unique()->values()->implode(', ');
+            $notes = $damages->pluck('description')->filter()->unique()->values()->implode('; ');
 
-        if ($historySearch !== '') {
-            $allHistoryRows = $allHistoryRows->filter(function ($row) use ($historySearch) {
-                return Str::contains((string) $row->transaction_date, $historySearch, true)
-                    || Str::contains((string) $row->type, $historySearch, true)
-                    || Str::contains((string) $row->description, $historySearch, true)
-                    || Str::contains((string) $row->quantity, $historySearch, true)
-                    || Str::contains((string) $row->stock_quantity, $historySearch, true)
-                    || Str::contains((string) ($row->user?->name ?? ''), $historySearch, true)
-                    || Str::contains((string) ($row->transaction_code ?? ''), $historySearch, true);
-            });
-        }
+            $description = 'Pengembalian dari Barang Keluar ' . $sourceCode
+                . '. Dicatat sebagai produk rusak.'
+                . ($reasons !== '' ? ' Alasan: ' . $reasons . '.' : '');
+            if ($notes !== '') {
+                $description .= ' Keterangan: ' . $notes;
+            }
 
-        $allHistoryRows = $allHistoryRows
-            ->sortByDesc(function ($row) {
-                $date = $row->transaction_date?->format('Ymd') ?? '00000000';
-                $created = (string) ($row->created_at?->timestamp ?? 0);
-                return $date . str_pad($created, 12, '0', STR_PAD_LEFT)
-                    . str_pad((string) abs((int) $row->getKey()), 12, '0', STR_PAD_LEFT);
+            $transaction = new \stdClass();
+            $transaction->id = 'return-' . $firstDamage->id;
+            $transaction->transaction_date = $firstDamage->damage_date;
+            $transaction->created_at = $firstDamage->created_at;
+            $transaction->type = 'out';
+            $transaction->quantity = $totalQuantity;
+            $transaction->unit = 'Kg';
+            $transaction->stock_quantity = $totalQuantity;
+            $transaction->description = $description;
+            $transaction->transaction_code = $firstDamage->damage_code;
+            $transaction->is_cancelled = false;
+            $transaction->is_return_damage = true;
+            $transaction->damage_source_code = $sourceCode;
+            $transaction->cancellation_reason = null;
+            $transaction->user = $firstDamage->user;
+            $transaction->productionPlan = null;
+            $transaction->cancelledBy = null;
+            return $transaction;
+        })->values();
+        // Sertakan pengembalian dari distribusi pada total kerusakan.
+        $totalDamage += (float) $returnDamages->sum('quantity');
+        $totalStockOut = $totalDistribution + $totalDamage;
+
+        // Gabungkan transaksi stok dan pengembalian agar tampil dalam satu tabel.
+        $historyItems = $regularTransactions
+            ->concat($returnDamages)
+            ->sortByDesc(function ($item) {
+                return ($item->transaction_date?->format('Y-m-d') ?? '') . ' ' . ($item->created_at?->format('H:i:s.u') ?? '');
             })
             ->values();
 
+        // Pencarian riwayat mencakup transaksi biasa dan catatan pengembalian.
+        if ($historySearch !== '') {
+            $needle = mb_strtolower($historySearch);
+            $historyItems = $historyItems->filter(function ($item) use ($needle) {
+                $haystack = implode(' ', [
+                    $item->transaction_date?->format('Y-m-d') ?? '',
+                    $item->type ?? '',
+                    $item->description ?? '',
+                    $item->quantity ?? '',
+                    $item->stock_quantity ?? '',
+                    $item->user?->name ?? '',
+                ]);
+                return str_contains(mb_strtolower($haystack), $needle);
+            })->values();
+        }
+
+        // Pagination manual karena data berasal dari dua tabel berbeda.
         $perPage = 10;
-        $currentPage = max(1, LengthAwarePaginator::resolveCurrentPage('history_page'));
+        $currentPage = LengthAwarePaginator::resolveCurrentPage('history_page');
+        $currentItems = $historyItems->slice(($currentPage - 1) * $perPage, $perPage)->values();
         $stockTransactions = new LengthAwarePaginator(
-            $allHistoryRows->forPage($currentPage, $perPage)->values(),
-            $allHistoryRows->count(),
+            $currentItems,
+            $historyItems->count(),
             $perPage,
             $currentPage,
             [
-                'path' => $request->url(),
-                'query' => $request->query(),
+                'path' => LengthAwarePaginator::resolveCurrentPath(),
                 'pageName' => 'history_page',
             ]
         );
+        $stockTransactions->withQueryString();
 
-        return view('products.show', compact(
+        return view('owner.products.show', compact(
             'product',
             'totalStockIn',
+            'totalStockOut',
             'totalDistribution',
             'totalDamage',
             'damageTransactions',
@@ -327,7 +348,7 @@ class ProductController extends Controller
      */
     public function edit(Product $product)
     {
-        return view('products.edit', compact('product'));
+        return view('owner.products.edit', compact('product'));
     }
 
     /**
@@ -342,101 +363,97 @@ class ProductController extends Controller
             'name.max' => 'Nama produk maksimal 150 karakter.',
         ]);
 
-        $oldName = $product->name;
-        $newName = trim($validated['name']);
+        $result = DB::transaction(function () use ($product, $validated) {
+            $lockedProduct = Product::whereKey($product->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $product->update([
-            'name' => $newName,
-        ]);
+            $oldName = $lockedProduct->name;
+            $newName = trim($validated['name']);
 
-        if ($oldName !== $newName) {
-            $this->notifyOwners(
-                'Data Produk Diperbarui',
-                'Admin memperbarui nama produk '
-                    . $product->name
-                    . ' ('
-                    . $product->code
-                    . ').',
-                route('owner.products.show', $product->id, false)
+            $lockedProduct->update([
+                'name' => $newName,
+            ]);
+
+            return [
+                'id' => $lockedProduct->id,
+                'code' => $lockedProduct->code,
+                'old_name' => $oldName,
+                'new_name' => $newName,
+                'changed' => $oldName !== $newName,
+            ];
+        });
+
+        if ($result['changed']) {
+            $this->notifyAdmins(
+                'Data Produk Diperbarui Owner',
+                'Owner memperbarui nama produk dari "' .
+                    $result['old_name'] .
+                    '" menjadi "' .
+                    $result['new_name'] .
+                    '" dengan kode ' .
+                    $result['code'] .
+                    '.',
+                route('products.show', $result['id'], false)
             );
         }
 
         return redirect()
-            ->route('products.show', $product)
+            ->route('owner.products.show', $product)
             ->with('success', 'Data produk berhasil diperbarui.');
     }
 
     /**
-     * Menghapus produk dengan perlindungan data persediaan.
+     * Menghapus produk jika stok sudah habis.
+     * Riwayat transaksi dan produksi tetap dipertahankan.
      */
     public function destroy(Product $product)
     {
         $result = DB::transaction(function () use ($product) {
-
-            // Mengunci data produk selama proses pemeriksaan.
-            $lockedProduct = Product::whereKey($product->getKey())
+            $lockedProduct = Product::whereKey($product->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            // Periksa stok terlebih dahulu.
+            // Produk hanya boleh dihapus jika stok sudah 0.
             if ((float) $lockedProduct->stock > 0) {
                 return [
                     'success' => false,
-                    'message' => 'Produk tidak dapat dihapus karena stok masih tersedia. Habiskan atau kelola stok melalui proses persediaan yang sesuai.',
-                ];
-            }
-
-            // Periksa seluruh riwayat transaksi,
-            // termasuk transaksi yang sudah dibatalkan.
-            if ($lockedProduct->stockTransactions()->exists()) {
-                return [
-                    'success' => false,
-                    'message' => 'Produk tidak dapat dihapus karena sudah memiliki riwayat transaksi stok. Riwayat tersebut harus tetap dipertahankan.',
-                ];
-            }
-
-            // Periksa keterkaitan dengan rencana produksi.
-            if ($lockedProduct->productionPlans()->exists()) {
-                return [
-                    'success' => false,
-                    'message' => 'Produk tidak dapat dihapus karena sudah digunakan dalam data perencanaan produksi.',
+                    'message' => 'Produk tidak dapat dihapus karena stok masih tersedia.',
                 ];
             }
 
             $productName = $lockedProduct->name;
             $productCode = $lockedProduct->code;
 
-            // Produk hanya dihapus jika seluruh pemeriksaan lolos.
+            // Soft delete: data produk dan riwayatnya tetap tersimpan.
             $lockedProduct->delete();
 
             return [
                 'success' => true,
-                'message' => 'Produk berhasil dihapus.',
+                'message' => 'Produk berhasil dihapus. Riwayat transaksi tetap tersimpan.',
                 'name' => $productName,
                 'code' => $productCode,
             ];
         });
 
-        // Jika penghapusan ditolak.
         if (!$result['success']) {
             return redirect()
-                ->route('products.index')
+                ->route('owner.products.index')
                 ->with('error', $result['message']);
         }
 
-        // Notifikasi dikirim setelah transaksi database berhasil.
-        $this->notifyOwners(
-            'Produk Dihapus',
-            'Admin menghapus produk '
-                . $result['name']
-                . ' dengan kode '
-                . $result['code']
-                . '.',
-            route('owner.products.index', [], false)
+        $this->notifyAdmins(
+            'Produk Dihapus oleh Owner',
+            'Owner menghapus produk ' .
+                $result['name'] .
+                ' dengan kode ' .
+                $result['code'] .
+                '. Riwayat transaksi tetap tersimpan.',
+            route('products.index', [], false)
         );
 
         return redirect()
-            ->route('products.index')
+            ->route('owner.products.index')
             ->with('success', $result['message']);
     }
 }
